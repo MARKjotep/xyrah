@@ -1,0 +1,50 @@
+{
+  "name": "@xyrah/u",
+  "version": "0.0.1",
+  "description": "XYRAH utility package",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./reflect/polyfill": {
+      "types": "./dist/reflect/polyfill.d.ts",
+      "import": "./dist/reflect/polyfill.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dirs": "for dir in ./src ./dist ./test ./util ./types; do mkdir -p $dir; done",
+    "ts": "cp ../../misc/tsconfig.json ./;",
+    "init": "bun run dirs && bun run ts;"
+  },
+  "keywords": [
+    "js",
+    "ts",
+    "bun"
+  ],
+  "author": "MARKjotep",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MARKjotep/xyrah.git"
+  },
+  "bugs": {
+    "url": "https://github.com/MARKjotep/xyrah/issues"
+  },
+  "homepage": "https://github.com/MARKjotep/xyrah#readme",
+  "dependencies": {
+    "reflect-metadata": "^0.2.2"
+  },
+  "devDependencies": {
+    "@xyrah/oven": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "name": "@xyrah/oven",
+  "version": "0.0.3",
+  "description": "Bun based bundler utility: bundle JS with Bun.build, declaration files with Rollup, and run commands.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dirs": "for dir in ./src ./dist ./test ./util ./types; do mkdir -p $dir; done",
+    "ts": "cp ../../misc/tsconfig.json ./;",
+    "init": "bun run dirs && bun run ts;",
+    "build": "bun run builder.ts",
+    "prepublishOnly": "bun run builder.ts"
+  },
+  "keywords": [
+    "bun",
+    "bundler",
+    "build",
+    "builder",
+    "rollup",
+    "dts",
+    "declaration",
+    "typescript",
+    "jsx"
+  ],
+  "author": "MARKjotep",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MARKjotep/xyrah.git",
+    "directory": "packages/oven"
+  },
+  "bugs": {
+    "url": "https://github.com/MARKjotep/xyrah/issues"
+  },
+  "homepage": "https://github.com/MARKjotep/xyrah/tree/master/packages/oven#readme",
+  "dependencies": {
+    "@types/bun": "^1.3.0",
+    "rollup": "^4.68.0",
+    "rollup-plugin-dts": "^6.5.1"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.2"
+  },
+  "peerDependencies": {
+    "typescript": "^4.5 || ^5 || ^6"
+  },
+  "engines": {
+    "bun": ">=1.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "private": false,
+  "type": "module",
+  "description": "XYRAH suite",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build:oven": "bun run --cwd packages/oven build"
+  },
+  "devDependencies": {
+    "@xyrah/oven": "workspace:*",
+    "@xyrah/u": "workspace:*"
+  }
+}

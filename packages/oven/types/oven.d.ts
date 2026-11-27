@@ -1,0 +1,80 @@
+import type { BunPlugin } from "bun";
+type _minify = {
+    identifiers?: boolean;
+    whitespace?: boolean;
+    syntax?: boolean;
+};
+/**
+ * JSX transform options forwarded to `Bun.build`.
+ *
+ * Omit the whole object (or an individual key) to keep Bun's defaults, which
+ * read the project's `tsconfig.json` (`jsx`, `jsxFactory`,
+ * `jsxFragmentFactory`, `jsxImportSource`).
+ */
+type _jsx = {
+    /** Transform to use: the automatic runtime injects imports, classic calls a factory. */
+    runtime?: "automatic" | "classic";
+    /** Module that provides the automatic runtime, e.g. `"yvee"` for `yvee/jsx-runtime`. */
+    importSource?: string;
+    /** Classic-runtime factory function, e.g. `"dom"`. */
+    factory?: string;
+    /** Classic-runtime fragment factory, e.g. `"frag"`. */
+    fragment?: string;
+    /** Treat JSX factories as side-effect free (automatic runtime only). */
+    sideEffects?: boolean;
+    /** Emit the development runtime (`jsxDEV`) instead of the production one. */
+    development?: boolean;
+};
+type ovenOptions = {
+    files?: string[];
+    target?: "browser" | "bun";
+    define?: Record<string, any>;
+    hashAsset?: boolean;
+    external?: string[];
+    packages?: "external" | "bundle";
+    drop?: string[];
+    plugins?: BunPlugin[];
+    out?: string;
+    dir?: string;
+    base?: string;
+    minify?: _minify;
+    split?: boolean;
+    successFN?: () => Promise<void>;
+    /** JSX transform options forwarded to `Bun.build`; unset keys keep Bun's defaults. */
+    jsx?: _jsx;
+    /** Custom `tsconfig.json` path (or directory containing one) used by the build. */
+    tsconfig?: string;
+};
+export declare function watch(dir: string, callback: (filename: string) => void | Promise<void>, condition?: (filename: string) => boolean): Promise<import("fs").FSWatcher>;
+export declare class Oven {
+    dir: string;
+    out: string;
+    split: boolean;
+    minify: _minify;
+    hashAsset: boolean;
+    drop: any;
+    files: string[];
+    external: string[];
+    packages: "external" | "bundle";
+    plugins: BunPlugin[];
+    exclude: string[];
+    clearAll: boolean;
+    target: string;
+    define: Record<string, any>;
+    jsx?: _jsx | undefined;
+    tsconfig?: string | undefined;
+    private clearing?;
+    protected successFN?: (() => Promise<void>) | undefined;
+    constructor({ files, target, dir, out, split, base, define, external, packages, drop, plugins, hashAsset, minify, successFN, jsx, tsconfig, }?: ovenOptions);
+    set onsuccess(fn: () => Promise<void>);
+    build(status?: watchStatus): Promise<this>;
+    watch(condition?: (filename: string) => boolean): Promise<import("fs").FSWatcher>;
+    clear(c?: {
+        exclude?: string[];
+        all?: boolean;
+    }): Promise<this>;
+}
+type watchStatus = {
+    building: boolean;
+};
+export {};
