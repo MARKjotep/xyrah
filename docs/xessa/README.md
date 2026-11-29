@@ -6,18 +6,19 @@ CSS plus a static JavaScript class map (and, optionally, TypeScript
 declarations and source maps). It has no browser runtime and no framework
 dependency.
 
-- **Current packages:** `@xessa/compiler` 0.1.2 and `@xessa/cli` 0.1.2.
+- **Current source packages:** `@xessa/compiler` and `@xessa/cli` 0.1.7, prepared locally but not
+  published. **Latest published:** 0.1.5 for both packages.
 - **Language version:** v0.1 — implementation complete; the normative
   definition is [SPECIFICATION.md](upstream/SPECIFICATION.md).
 - **Repository root:** private at 0.1.1 (npm rejected the unscoped `xessa`
   name); the published units are the compiler and CLI packages.
-- **VS Code extension:** version 0.1.0, shipped as a local VSIX; not on the
+- **VS Code extension:** version 0.1.4, prepared as a local VSIX; not on the
   Marketplace yet.
 
 ## Install and run
 
 ```sh
-bun add -d @xessa/cli @xessa/compiler
+bun add -d @xessa/cli@0.1.5 @xessa/compiler@0.1.5
 bunx xessa check    # diagnostics for every entry, never writes
 bunx xessa build    # compile .cssx entries
 bunx xessa watch    # rebuild affected entries on change
@@ -27,6 +28,8 @@ bunx xessa format   # format sources (--check to verify only)
 
 `@xessa/compiler` is the programmatic API; `@xessa/cli` is the command-line
 driver. The compiler is pure TypeScript with zero runtime dependencies.
+The command installs the latest published release; to use the unreleased 0.1.7
+checkout, link `../xessa/packages/compiler` and `../xessa/packages/cli` instead.
 
 ## Core concepts
 
@@ -39,12 +42,15 @@ driver. The compiler is pure TypeScript with zero runtime dependencies.
   `background: white @dark #181818`. Custom aliases are declared in
   `@media-types` in the file that uses them.
 - **`@variables` vs `@runtime`**: build-time `$tokens` are inlined; `@runtime`
-  emits CSS custom properties under the entry's prefix. Portable component
-  groups keep tokens as native `:root`/dark-media custom properties instead of
-  `@runtime`.
+  emits CSS custom properties under the entry's prefix. A runtime token used as
+  the first argument of `var()` supplies the custom-property name. Portable
+  component groups keep tokens as native `:root`/dark-media custom properties
+  instead of `@runtime`.
 - **Modules and groups**: `@use "./file.cssx" styles` merges rules; `@group`
-  defines reusable declaration sets; `module: true` makes an imported module
-  suppress its own artifacts.
+  defines reusable declaration sets, and definitions may compose another group
+  with a nested `@group.<base> { overrides }`. Safe exact duplicate declarations
+  may be pruned during one group expansion; `module: true` makes an imported
+  module suppress its own artifacts.
 - **Class maps** are ESM modules with one `export const` per local class, in
   first-appearance order. Authored `.contact-panel` becomes `contactPanel`;
   reserved words are prefixed (`_switch`). Import the map, never hand-write

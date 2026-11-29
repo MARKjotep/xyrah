@@ -5,6 +5,14 @@
 Accepted (owner sign-off 2026-11-25; decisions (a) styles-only, (b) compile-time-only defaults, (c) reuse XESSA2001) — project owner decision, normative for v0.1. Implementation starts with G1 of
 `.ai/plans/CSSX-PLAN-GROUPS.md` and may not precede this ADR.
 
+**Amendment (2026-11-28):** [ADR-0025](ADR-0025-group-composition.md) allows nested composition
+inside definition bodies; the "group chaining is a v2 candidate" note in item 1 and exclusion 9.5 are
+superseded. Use-site blocks remain declarations-only.
+
+**Amendment (2026-11-29):** [ADR-0028](ADR-0028-safe-group-deduplication.md) permits conservative
+pruning of exact duplicate declarations in a fully expanded use-site sequence. Distinct authored
+declarations and duplicates whose cascade safety cannot be proven remain intact.
+
 Related: SPECIFICATION.md §3.2, §3.6, §3.7, §5.1, §5.2, §5.4, §6.1, §6.3, §12, §13; ADR-0003,
 ADR-0005, ADR-0011, ADR-0014, ADR-0015; `.ai/plans/CSSX-PLAN-GROUPS.md` (design and phases G0–G6),
 `.ai/reports/CSSX-A23.md` (the plan), `.ai/reports/CSSX-A30.md` (this ADR and the spec integration),
@@ -108,11 +116,12 @@ the phases below land, and group-free sources keep byte-identical output.
    }
    ```
 
-   The compiler **never filters, reorders, deduplicates or rewrites the group's lines**, even when a
-   later use-site line repeats the same property. The override works because the use-site declaration
-   comes later at equal specificity — §5.2, "later base declaration wins", **by design**. Invariant 3
-   applies to expanded output in full: a compiler that dropped `padding: 12px` would silently change
-   behaviour under conditional variants and `!important`, and is wrong by construction. Consequences
+   The compiler preserves declaration order and does not merge or rewrite authored lines. The
+   override works because the use-site declaration comes later at equal specificity — §5.2, "later
+   base declaration wins", **by design**. [ADR-0028](ADR-0028-safe-group-deduplication.md) later
+   allowed pruning only for exact duplicates whose removal is cascade-safe; a compiler that dropped a
+   distinct declaration such as `padding: 12px` could silently change behaviour under conditional
+   variants, `!important`, or shorthand interactions. Consequences
    that are documented and tested rather than "fixed": a use-site base declaration for property `P`
    beats an earlier group default for `P` at every width, including when the group default was an
    inline variant (`@md`) — §5.2 by design; `!important` binds per value segment (ADR-0003), so a

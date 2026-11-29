@@ -15,8 +15,8 @@ The CLI depends on `@xessa/compiler`, so the complete spec and docs are installe
 `node_modules/@xessa/compiler/SPECIFICATION.md` and `node_modules/@xessa/compiler/docs/` — available
 offline to npm and CLI users.
 
-**0.1.2** is live on npm (published 2026-11-27). The published tarball README was packed before this
-status update and still says "release-ready"; the next patch will refresh it.
+**0.1.5** is the latest published npm release (owner-confirmed). The working tree prepares CLI
+`0.1.7`, pinned to `@xessa/compiler@0.1.7`, for nested groups and CSSX line-comment support.
 
 ## This README vs the language spec
 
@@ -262,6 +262,12 @@ Notes:
 
 ## Project discovery and workspace root
 
+`@use` also accepts installed npm package names, including scoped names and exact subpaths. The
+CLI resolves only local files under `node_modules` ancestors inside the project workspace. Package
+authors expose `.cssx` sources through `package.json` `exports`, preferably with an `xessa`
+condition; see the [package import guide](../../docs/usage.md#29-cssx-package-imports). The CLI
+does not install packages or access a registry.
+
 - The CLI walks upward from the starting directory for the nearest **`xessa.config.json`**. The
   directory containing that file is the workspace root.
 - `--config <path>` overrides the walk; its directory becomes the workspace root.
@@ -371,6 +377,7 @@ A build/check document has this shape:
     {
       "file": "src/button.cssx",
       "dependencies": [],
+      "watchDependencies": [],
       "outputs": [
         { "kind": "css", "path": "src/button.css", "written": false, "reason": "error" }
       ],
@@ -423,7 +430,7 @@ object (`command`, `success: false`, `exitCode: 2`, `error`) so scripts can pars
   workspace, or is not recorded as a compiler artifact. `clean` never deletes unowned files.
 - **Unknown configuration key exits 2.** Fix the key, or opt into warnings with
   `"compiler": { "strict": false }`.
-- **Installing the newest release.** `0.1.2` is live on npm, so `npm install @xessa/cli@0.1.2` or
+- **Installing the newest release.** `0.1.5` is the latest published version, so `npm install @xessa/cli@0.1.5` or
   `npx @xessa/cli` gets the current release without a source checkout.
 
 ## Documentation map

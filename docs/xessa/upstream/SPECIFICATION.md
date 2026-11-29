@@ -90,7 +90,7 @@ The implementation MUST use a stateful tokenizer and a recursive-descent parser.
 NOT be split with regular expressions alone. The tokenizer tracks:
 
 - source offsets plus line and column for every token and span;
-- comments (ordinary and preserved where required for output fidelity);
+- block comments (`/* … */`) and CSSX line comments (`// …`);
 - escapes in identifiers, strings and selectors;
 - quoted strings, including embedded `@`, `$`, `{`, `}` and `;`;
 - balanced parentheses and brackets;
@@ -99,6 +99,11 @@ NOT be split with regular expressions alone. The tokenizer tracks:
 An `@` inside a string, comment, URL or function is ordinary CSS content. Inline modifiers are
 recognized only at top-level value depth, after whitespace, outside escaped tokens and outside
 strings, comments, URLs and functions. Unknown modifiers produce diagnostics.
+
+A `//` sequence starts a CSSX line comment at the beginning of a line or after whitespace, and runs
+to (but does not consume) the next line break. Line comments are source-only syntax: the formatter
+preserves them, while compilation omits them from emitted CSS. Requiring a whitespace boundary
+keeps URL schemes such as `https://` intact; use `url(https://…)` for CSS URL values.
 
 Raw CSS token sequences and custom property values MUST be preserved. Xessa declarations in v0.1
 require semicolons; ordinary CSS final declarations without a semicolon MAY be accepted. An ordinary
@@ -123,7 +128,8 @@ rule          = selector "{" { declaration | rule | conditionalBlock | nativeAtR
 declaration   = property ":" cssValue { modifier cssValue } ";" ;
 modifier      = "@" alias { "+" alias } ;
 conditionalBlock = modifier "{" { declaration | rule | conditionalBlock } "}" ;
-groupDefinition = "@group" "." groupName "{" { declaration } "}" ;
+groupDefinition = "@group" "." groupName "{" { declaration | groupComposition } "}" ;
+groupComposition = "@group" "." groupName "{" { declaration } "}" ;
 groupUseSite    = "@group" "." groupName "{" { declaration } "}" ;
 ```
 
@@ -139,7 +145,9 @@ Each item is a scalar path that resolves exactly like the single-value form; emp
 items are `XESSA2001` errors. `map-dir`, `map-name`, `css-name`, `prefix` and the boolean keys remain
 single-valued.
 
-`@group` definitions and use sites are specified in §3.7 (ADR-0017, owner decision of 2026-11-25).
+`@group` definitions and use sites are specified in §3.7 (ADR-0017, owner decision of 2026-11-25;
+definition-body composition is ADR-0025, owner decision of 2026-11-28). Only a definition body may
+contain a `groupComposition`; a use-site block accepts declarations only.
 
 The optional `styles` clause of `@use` (ADR-0014) marks a rule-merge import: the target's
 stylesheet rules are merged into the importing build in addition to its tokens (§6.3). Without the
@@ -218,28 +226,50 @@ A group is a named, non-parametric set of declarations, defined once and spliced
 with per-use-site overrides (ADR-0017, owner decision of 2026-11-25):
 
 ```ebnf
-groupDefinition = "@group" "." groupName "{" { declaration } "}" ;
+groupDefinition = "@group" "." groupName "{" { declaration | groupComposition } "}" ;
+groupComposition = "@group" "." groupName "{" { declaration } "}" ;
 groupUseSite    = "@group" "." groupName "{" { declaration } "}" ;
 ```
 
-**Definition.** `@group.<name> { … }` accepts declarations only. A definition exists only at the top
-level: the identical syntax inside a rule body is a use site, never a definition, because position
-decides (§3.2). XESSA1001 recovery therefore covers malformed group statements inside rules — a bad
-dotted form, a bare `@group`, or a non-declaration statement in the block — with statement-scoped
-recovery. Nested rules, conditional blocks, native at-rules and further `@group.` statements inside a
-definition are XESSA1001-family syntax errors: one diagnostic per offending statement, the statement
-is omitted and the rest of the definition survives. `@group` is not a mixin: there are no parameters,
-arguments or interpolation. A definition emits no CSS; unused definitions are inert, and empty
-definitions are legal, inert and produce no diagnostic. Group names are plain CSS identifiers,
-matched exactly and case-sensitively, in their own `group` symbol kind. The three parts of
-`@group.<name>` are contiguous; whitespace inside the dotted form, or a missing name, is XESSA1001.
+**Definition.** `@group.<name> { … }` accepts declarations and nested composition statements
+(`groupComposition`, ADR-0025). A definition exists only at the top level: the identical syntax inside
+a rule body is a use site, never a definition, because position decides (§3.2). XESSA1001 recovery
+therefore covers malformed group statements inside rules — a bad dotted form, a bare `@group`, or a
+non-declaration statement in the block — with statement-scoped recovery. Nested rules, conditional
+blocks and native at-rules inside a definition are XESSA1001-family syntax errors: one diagnostic per
+offending statement, the statement is omitted and the rest of the definition survives. `@group` is
+not a mixin: there are no parameters, arguments or interpolation. A definition emits no CSS; unused
+definitions are inert, and empty definitions are legal, inert and produce no diagnostic. Group names
+are plain CSS identifiers, matched exactly and case-sensitively, in their own `group` symbol kind. The
+three parts of `@group.<name>` are contiguous; whitespace inside the dotted form, or a missing name,
+is XESSA1001.
+
+**Composition.** A definition body may contain a nested `@group.<base> { <overrides> }` statement. The
+target resolves in the **defining module's** visible group scope — the same scope a use site in that
+module would see — not in the consumer's scope. Expansion walks the body in authored order: a
+declaration is spliced in place; a nested composition expands the base's effective declarations, then
+the nested block's overrides, then continues. Composition may repeat and may form diamonds (`a`
+composes `b` and `c`, both compose `d`): `d` is visited on each path and group identities are never
+deduplicated. Safe exact duplicate declarations may be omitted from a final expanded use-site sequence
+as specified in [ADR-0028](docs/decisions/ADR-0028-safe-group-deduplication.md). A composition block's
+overrides are declarations only, like a use-site block; a `@group.` statement nested inside a use-site block (including a composition block) is
+XESSA1001, not composition. Unused definitions stay inert: a cycle or unknown target inside a
+definition that is never expanded produces no diagnostic and no output.
+
+**Cycles and depth.** A cycle is a chain of composition targets currently being expanded. A nested
+composition that closes a cycle is XESSA2001 at that statement, with the chain in the message
+(`@group.a -> @group.b -> @group.a`); only that statement is omitted and the rest of the chain and the
+use site continue. Composition depth is capped at 64 nested edges; exceeding the cap is XESSA2001 at
+the offending statement and does not recurse. Unknown and ambiguous nested targets reuse the use-site
+messages and recovery.
 
 **Use site.** `@group.<name> { <overrides> }` is valid inside any rule body at any nesting depth and
 accepts declarations only. The block is required in v0.1: a bare `@group.<name>;` is XESSA1001; so is
 a nested rule or a conditional block inside the use-site block.
 
-**Expansion.** The group's defaults are spliced at the authored position in definition order,
-followed by the use-site block's declarations in authored order, as one declaration run:
+**Expansion.** The group's effective declarations — its body expanded in the composition order above
+— are spliced at the authored position, followed by the use-site block's declarations in authored
+order, as one declaration run:
 
 ```scss
 @group.card {
@@ -281,8 +311,11 @@ lowers to the equivalent authored CSS:
 }
 ```
 
-The compiler MUST NOT filter, reorder, merge, deduplicate or rewrite the group's lines. Overrides win
-by the ordinary cascade: the use-site declaration is later at equal specificity (§5.2), including
+The compiler preserves distinct group declarations in authored order. It may omit an earlier exact
+duplicate only when no intervening declaration can affect the same property family; different values,
+dynamic values, block-commented values, wildcard declarations, and fallback chains remain intact
+(ADR-0028). Overrides otherwise win by the ordinary cascade: the use-site declaration is later at
+equal specificity (§5.2), including
 against a group default authored as an inline variant, at every width. `!important` binds per value
 segment (§3.3, §5.4), so a group default carrying `!important` is not beaten by a plain use-site
 declaration. Expansion never changes selector, ancestors, native-rule context, following declarations
@@ -301,21 +334,25 @@ value reference: it is the existing unknown-token-namespace case, XESSA2001 with
 segment omitted (§6.1, §12). `@group.keyframes` is legal and does not interact with `$keyframes` (§6.4).
 
 **Tokens and spans.** Defaults resolve against the defining module's tokens; use-site declarations
-resolve against the consuming module (§6.1). A `@runtime` reference in a group default is XESSA2001
-with the declaration omitted (§6.1, §12); runtime customization is authored at the use site.
-Expanded declarations keep their authored spans and files — defaults from the definition, overrides
-from the use site — so diagnostics and source maps point at the authored text (ADR-0005).
+resolve against the consuming module (§6.1). Composition does not change attribution: a composed base
+declaration and a composition block's overrides both keep the `span.file` of the module that authored
+them, so each resolves in its own module. A `@runtime` reference in a group default or a nested
+composition override is XESSA2001 with the declaration omitted (§6.1, §12); runtime customization is
+authored at the use site. Expanded declarations keep their authored spans and files — defaults and
+composition overrides from the definition, use-site overrides from the use site — so diagnostics and
+source maps point at the authored text (ADR-0005).
 
-**Diagnostics.** Unknown, ambiguous, duplicate, alias and `$group.` failures reuse XESSA2001; syntax
-misuse is XESSA1001; no new diagnostic code exists for this feature. Messages name the group, and an
-ambiguity message names the two defining modules. Recovery omits exactly the offending statement or
-the use-site block, and a rule emptied by the omission is dropped like any other (§12).
+**Diagnostics.** Unknown, ambiguous, duplicate, alias, cycle, depth and `$group.` failures reuse
+XESSA2001; syntax misuse is XESSA1001; no new diagnostic code exists for this feature. Messages name
+the group, an ambiguity message names the defining modules, and a cycle message names the chain.
+Recovery omits exactly the offending statement or the use-site block, and a rule emptied by the
+omission is dropped like any other (§12).
 
 **Out of scope for v0.1.** Conditional or variant use-site blocks and conditional definitions; nested
-rules or native at-rules inside either block; `@apply`; parameters, interpolation or argument lists;
-group chaining; cross-module renaming and re-export of groups; the bare include form;
-`$group.<name>` value references; and editor support (completion, hover, outline, rename,
-highlighting), which is a follow-up release.
+rules or native at-rules inside either block; composition in a use-site block or inside a composition
+block's overrides; `@apply`; parameters, interpolation or argument lists; cross-module renaming and
+re-export of groups; the bare include form; `$group.<name>` value references; and editor support
+(completion, hover, outline, rename, highlighting), which is a follow-up release.
 
 ## 4. Media conditions
 
@@ -465,11 +502,16 @@ source locations.
 - Imported values resolve in their defining module; local overrides do not mutate imported modules.
 - There is no implicit transitive re-export.
 
-Imports are relative to the importing source and restricted to the workspace by default. By default
-an import may bring in tokens only, not stylesheet rules; the `styles` clause lifts that
-restriction for one module (§6.3, ADR-0014). Token-only modules do not emit artifacts unless
-explicitly configured. Modules are cached by canonical path; cycles are detected and reverse
-dependencies tracked. Network imports and executable source are not supported.
+Relative imports resolve from the importing source. Bare imports resolve locally installed npm
+packages through `node_modules` ancestors, stopping at the workspace root (ADR-0026). Package
+`exports`, when present, is authoritative: exact root/subpath entries and direct string or
+`xessa`/`default` conditional targets are supported, and the selected target must be a `.cssx`
+file. Without `exports`, only explicit `.cssx` subpaths are accepted; a package root must be
+declared. Canonical package files must remain inside the workspace. Resolution never accesses a
+registry, executes package code or consults JavaScript entry fields. By default an import brings
+in tokens only, not stylesheet rules; the `styles` clause lifts that restriction for one module
+(§6.3, ADR-0014). Token-only modules do not emit artifacts unless explicitly configured. Modules
+are cached by canonical path; cycles are detected and reverse dependencies tracked.
 
 ### 6.2 Runtime variables
 
@@ -492,6 +534,24 @@ Runtime tokens are scoped by the prefix/module policy and named with the consumi
 Imported runtime tokens are emitted in each consuming entrypoint; a token referenced only by a
 `styles`-imported module's rules is emitted too. Compile-time and runtime symbols cannot share a
 local name (§6.1). Native `var()` remains valid.
+
+**Runtime token as a `var()` name (2026-11-28).** The first argument of an authored `var()` call
+expects a custom-property name, so a `$` reference that is the **entire** first argument MUST render
+as that token's custom-property name, without a wrapping `var()`. With prefix `ui`,
+`color: var($primary, #333)` emits `color: var(--ui-primary, #333)`, and a namespaced
+`var($theme.primary, black)` emits `var(--ui-primary, black)`; the name uses the same effective
+prefix and namespace rules as every other runtime reference. Nested calls are independent:
+`var($a, var($b, red))` with both runtime emits `var(--ui-a, var(--ui-b, red))`. Only the whole first
+argument is special: whitespace, commas, fallback text, other functions and any `!important` outside
+the call are preserved byte for byte, and `var($a + 1px, …)` keeps the normal reference rendering.
+
+A reference in that position that resolves to a compile-time token (or built-in compile-time text)
+MUST be XESSA2001 and the declaration segment omitted, exactly like other rejected references: the
+value would become a literal custom-property name rather than a runtime one. The message names the
+authored text and directs the author to a `@runtime` token or a hand-written `var(--name)`. Every
+other position is unchanged: compile-time tokens inline and runtime tokens become `var(--…)`, so
+`color: var(--brand, $primary)` emits `var(--brand, var(--ui-primary))`. Group defaults keep
+rejecting `@runtime` references in every position, including this one (ADR-0017).
 
 **Merge-order override (ADR-0016, owner decision of 2026-11-25).** When two runtime definitions
 produce the same post-prefix custom-property name, the definition later in merge order wins and the
@@ -516,8 +576,10 @@ Cross-entrypoint collision reporting is project-level work deferred beyond v0.1.
 ### 6.3 Rule-merge imports
 
 `@use "<specifier>" [as <alias>] styles;` imports the module's **rules** as well as its tokens
-(ADR-0014, owner decision of 2026-11-25). The clause is opt-in: without it the import is token-only
-as described in §6.1.
+(ADR-0014, owner decision of 2026-11-25). Its emitted top-level keyframes are also visible to the
+importer through the built-in `$keyframes.<name>` namespace (§6.4); an optional `as` alias names
+tokens only and never renames that namespace. The clause is opt-in: without it the import is
+token-only as described in §6.1, so its rules and keyframes are not emitted or visible.
 
 - **Prefix ownership.** Merged rules keep the imported module's own `@setup prefix`. The importing
   file's prefix, the API prefix and project-level `classes.prefix` never apply to them. A module
@@ -835,8 +897,13 @@ interface CompileResult {
   classes: Record<string, string>;
   diagnostics: Diagnostic[];
   dependencies: string[];
+  watchDependencies: string[];
 }
 ```
+
+`dependencies` contains CSSX module paths. `watchDependencies` contains package manifest paths
+whose `exports` entries affected resolution; editor and CLI watchers use these separately to
+refresh consumers when a package changes its public CSSX entry.
 
 Public entry points:
 

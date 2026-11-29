@@ -44,7 +44,7 @@ Sources are organized by top-level directives:
 | Directive       | Purpose                                                                                       |
 | --------------- | --------------------------------------------------------------------------------------------- |
 | `@setup`        | File-level output, prefix, minification and module settings. Top-level only.                   |
-| `@use`          | Import another `.cssx` module as a token namespace, with `styles` to merge its rules and groups. |
+| `@use`          | Import a relative module or installed package as a token namespace; `styles` also merges its rules, groups and keyframes. |
 | `@variables`    | Compile-time variables, substituted and erased at build time.                                  |
 | `@runtime`      | Runtime tokens emitted as CSS custom properties (themeable without recompiling).               |
 | `@media-types`  | File-level media alias definitions or overrides.                                               |
@@ -62,6 +62,7 @@ Canonical example:
   prefix: "ui";
 }
 @use "./theme.cssx" as theme;
+@use "@acme/design-system/button" styles;
 @variables {
   spacing: 12px;
 }
@@ -78,9 +79,9 @@ the specification linked above.
 
 ## Install
 
-**0.1.2** is live on npm (published 2026-11-27). The published tarball README was packed before this
-status update and still says "release-ready"; the next patch will refresh it. Install the current
-release:
+**0.1.5** is the latest published npm release (owner-confirmed). The working tree prepares compiler
+`0.1.7`, a patch for nested group composition, safe exact duplicate pruning and CSSX line comments.
+Install the current release:
 
 ```sh
 npm install @xessa/compiler
@@ -131,6 +132,7 @@ filesystem host.
 | `classes`       | Authored→emitted class table with null-prototype safety semantics.              |
 | `diagnostics`   | Errors and warnings in source order, each with a stable code and span.          |
 | `dependencies`  | Workspace-relative POSIX paths of every module the source depends on.           |
+| `watchDependencies` | Workspace-relative package manifests used to resolve installed package imports. |
 
 ## Diagnostics
 

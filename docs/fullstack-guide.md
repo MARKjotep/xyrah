@@ -4,9 +4,9 @@
 
 > **Renamed:** XYRAH was formerly known as ohmyqt; packages formerly under the `@ohmyqt` scope publish as `@xyrah`.
 
-> **Part of the [XYRAH suite documentation](../README.md).** This is a version-pinned snapshot, verified on 2026-11-27 against `@xessa/cli`/`@xessa/compiler` 0.1.1, `yvee` 0.1.7, `rossa` 0.1.6 and `@xyrah/oven` 0.0.2. Later package releases may change behavior; check each `package.json` and re-probe. Per-framework entry points: [Xessa](xessa/README.md) · [Yvee](yvee/README.md) · [Rossa](rossa/README.md).
+> **Part of the [XYRAH suite documentation](../README.md).** The other stack pins were behavior-verified on 2026-11-27 (`yvee` 0.1.7, `rossa` 0.1.6, `@xyrah/oven` 0.0.2). Xessa's metadata and language docs were refreshed on 2026-11-29 for the linked local `@xessa/cli`/`@xessa/compiler` 0.1.7 checkout; 0.1.7 is release-prep and not yet published (0.1.5 is the latest published version). Re-probe after package upgrades. Per-framework entry points: [Xessa](xessa/README.md) · [Yvee](yvee/README.md) · [Rossa](rossa/README.md).
 
-Last verified: 2026-11-27 · Bun 1.4.5 (macOS).
+Last stack behavior probe: 2026-11-27 · Bun 1.4.5 (macOS). Xessa metadata/docs refreshed: 2026-11-29.
 
 Rules of thumb:
 
@@ -31,14 +31,16 @@ Rules of thumb:
 
 | Package           | Role                                                                 | Installed | Declared       |
 | ----------------- | -------------------------------------------------------------------- | --------- | -------------- |
-| `@xessa/cli`      | `xessa build/check/watch/clean/format` over `.cssx` sources          | 0.1.1     | ^0.1.1         |
-| `@xessa/compiler` | Pure-TS compiler: CSS + JS class map (+ optional `.d.ts`)            | 0.1.1     | ^0.1.1         |
+| `@xessa/cli`      | `xessa build/check/watch/clean/format` over `.cssx` sources          | 0.1.7     | local link     |
+| `@xessa/compiler` | Pure-TS compiler: CSS + JS class map (+ optional `.d.ts`)            | 0.1.7     | local link     |
 | `yvee`            | Client UI: reactive `State`, TSX, `@route` Pages, SSR + static export | 0.1.7     | ^0.1.7         |
 | `rossa`           | Bun HTTP server: `@route` controllers, guards, SSE, WS, MCP           | 0.1.6     | ^0.1.6         |
 | `@xyrah/oven`      | Bundler over `Bun.build` (`Oven`, `Roll`, `Cmd`)                      | 0.0.2     | ^0.0.2         |
 | `@xyrah/u`         | Small helpers, mainly `log`                                           | 0.0.1     | link (local)   |
 
-- Versions verified against `node_modules/*/package.json` and the lockfile. `@xyrah/u` is a local `link:` package; `@xyrah/oven` is a versioned dependency.
+- Versions checked against `node_modules/*/package.json` and the lockfile. Xessa is linked from the
+  sibling `../xessa` checkout; its 0.1.7 packages are prepared but unpublished. `@xyrah/u` is also a
+  local `link:` package; `@xyrah/oven` is versioned.
 - Bun at last verification: **1.4.5**. Typing is not part of the build: Bun runs TypeScript directly. Without `@types/bun`, `Bun.*` globals and decorators need local stubs for `tsc`.
 - Xessa is at **v0.1**: `.cssx` is the source extension while the language ID, packages, CLI and `XESSA####` diagnostics keep the Xessa name. The compiler has no runtime dependency and no browser runtime.
 
@@ -50,10 +52,13 @@ Four moving parts: a `.cssx` sheet per styled surface, a Yvee `app.tsx` plus bro
 
 ```sh
 bun add yvee rossa @xyrah/oven
-bun add -d @xessa/cli @xessa/compiler
+bun add -d @xessa/cli@0.1.5 @xessa/compiler@0.1.5
 ```
 
-`"type": "module"`. `@xessa/compiler` is the programmatic API; `@xessa/cli` is the CLI. `@xyrah/u` (helpers such as `log`) is optional and usually consumed as a local `link:` dependency.
+`"type": "module"`. `@xessa/compiler` is the programmatic API; `@xessa/cli` is the CLI. The install
+line uses the latest published Xessa release; 0.1.7 is currently available only from the local
+source checkout (`link:../xessa/packages/compiler` and `link:../xessa/packages/cli`). `@xyrah/u`
+(helpers such as `log`) is optional and usually consumed as a local `link:` dependency.
 
 ### 2. tsconfig
 
@@ -269,9 +274,23 @@ Aliases merge by key over the built-ins — `sm` 640px, `md` 768px, `lg` 1024px,
 - **Inline media variants.** `padding: 8px @sm 12px @xl 20px` and `background: white @dark #181818 @xl+dark #101010`; `+` is logical **AND**. `!important` belongs to the segment it terminates and is never copied to another variant.
 - **Rule-scoped conditions.** `@md { display: grid; & > .icon { width: 20px; } }`. Declare custom aliases at file level with `@media-types { compact: (max-width: 500px); }`, then use them as a modifier (`@compact`) or as a guard inside a rule (`@compact { … }`). Conditional blocks are rule-scoped only — top-level conditional blocks are not part of v0.1.
 - **`@variables` (build-time).** `$spacing` inlines the value; `@use "./tokens.cssx" as t` exposes `$t.gutter`. A local definition shadows an unqualified import; two unqualified imports exporting the same name are `XESSA2001`; cycles are errors. No implicit transitive re-export.
-- **`@runtime` (CSS custom properties).** Emits `:root { --<prefix>-name: … }` plus conditional `:root` blocks and rewrites references to `var(--<prefix>-name)`. Runtime tokens are emitted **per consuming entry**, under that entry's prefix. Native `var(--anything)` stays valid CSS. Promote a token from `@variables` to `@runtime` (or back) without touching reference sites.
+- **`@runtime` (CSS custom properties).** Emits `:root { --<prefix>-name: … }` plus conditional `:root`
+  blocks and rewrites references to `var(--<prefix>-name)`. Runtime tokens are emitted **per consuming
+  entry**, under that entry's prefix. In the first argument of `var()`, a runtime reference supplies
+  the custom-property name: `color: var($accent, #333)` emits
+  `color: var(--<prefix>-accent, #333)`. Native `var(--anything)` stays valid CSS. Promote a token
+  from `@variables` to `@runtime` (or back) without touching reference sites.
 - **`@use`.** Token-only by default. `@use "./group.cssx" styles` also merges that module's rules ahead of the importer's own, depth-first in authored order, each module once; merged rules keep the module's own `@setup prefix`. Namespacing: `@use "./theme.cssx" as theme styles`.
-- **`@group`.** Named, non-parametric declaration sets. Definitions emit nothing; the use-site block is required and splices defaults then overrides at the authored position: `@group.card { padding: 20px; }`. Declarations only — no nested rules, conditionals or at-rules inside a definition or use site.
+- **CSSX comments.** `//` line comments (at a line start or after whitespace) and `/* … */` block
+  comments are recognized in source. Line comments end at the line break and are omitted from CSS;
+  the formatter preserves comments.
+- **`@group`.** Named, non-parametric declaration sets. A definition may compose another group with a
+  nested `@group.<base> { overrides }`; the base's effective declarations expand first, followed by
+  the composition overrides in authored order. Use-site blocks still take declarations only, and
+  definitions emit nothing. Composition expands textually; safe, exact duplicates within one expanded
+  use are pruned when no intervening declaration can affect that property's family. Cycles or depth
+  beyond 64 are `XESSA2001` when expanded. See [ADR-0025](xessa/upstream/docs/decisions/ADR-0025-group-composition.md)
+  and [ADR-0028](xessa/upstream/docs/decisions/ADR-0028-safe-group-deduplication.md).
 - **`@keyframes` / `$keyframes`.** A top-level `@keyframes spin {}` stays native and registers `$keyframes.spin` for `animation-name: $keyframes.spin`. Keyframe names are **not** prefixed; keep them unique across merged modules. String-named or nested keyframes are native-only and unregistered.
 - **Class maps and binds.** Authored `.contact-panel` → binding `contactPanel`; `.panel_head` → `panelHead`; `2col` → `_2col`; `default`/`delete` → `_default`/`_delete`; `.foo-bar` + `.fooBar` → `fooBar`, `fooBar_2` with one `XESSA4001` warning. Global classes (`:global(.external)`) are never exported. Consume bindings as named imports: `import * as i from "./css"` (or `./css/index.js`). Reserved words are prefixed: `switch` exports as `_switch`, so write `i._switch`.
 
@@ -283,7 +302,7 @@ Aliases merge by key over the built-ins — `sm` 640px, `md` 768px, `lg` 1024px,
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `XESSA1001` | Syntax/structure error: missing block, unknown or duplicate `@setup` key, invalid `@group` definition/use site.                                                        |
 | `XESSA1002` | Missing semicolon on a declaration carrying a modifier or `$` reference.                                                                                               |
-| `XESSA2001` | Import/token/config conflict: cycle, duplicate unqualified export, empty or duplicate `css-dir` item, runtime-token misuse in a group default.                          |
+| `XESSA2001` | Import/token/config conflict: import/group cycle or ambiguous group, duplicate unqualified export, empty/duplicate `css-dir` item, runtime token in a group default/composition, or composition depth over 64. |
 | `XESSA3001` | Unknown modifier or media alias, or an invalid alias expression (comma list / unsupported `not`/`only`).                                                               |
 | `XESSA4001` | Class-map binding collision. Different emitted names for one authored name are **fatal**; camelCase adjustments/duplicates are warnings with `_2`/`_3` suffixes.        |
 | `XESSA5001` | Output planning/write error: unsafe basename, traversal, duplicate destination across entries, inconsistent emit flags.                                                 |

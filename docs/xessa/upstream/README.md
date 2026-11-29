@@ -11,13 +11,12 @@ runtime**, no framework dependency and no editor requirement: `@xessa/compiler` 
 with zero runtime dependencies, the `xessa` CLI drives it from Node or Bun, and the VS Code extension
 is an interface to the same compiler.
 
-Xessa is at **v0.1** — implementation complete. **`0.1.2` is live on npm** for `@xessa/compiler` and
-`@xessa/cli` (published 2026-11-27); it carries the packaged specification and docs, the new media
-aliases and the formatter/completion fixes — see [docs/release.md](docs/release.md). The full release
-gate (`bun run release:check`) is green and a clean registry install of `@xessa/cli@0.1.2` was verified
-(see `.ai/reports/XESSA-0.1.2-PUBLISHED.md`). The VS Code extension
-is **not on the Marketplace yet**: it stays at `0.1.0` and ships as the local VSIX
-produced by `bun run release:check` (PP4b deferred). It is an MVP with a deliberately small, honest
+Xessa is at **v0.1** — implementation complete. **`0.1.5` is the latest published npm version** for
+`@xessa/compiler` and `@xessa/cli` (owner-confirmed); the working tree prepares patch `0.1.7` — see
+[docs/release.md](docs/release.md). The release gate passed: 1,463 tests passed, 2 skipped, and all
+96 browser tests passed. The VS Code extension is **not on the Marketplace yet**: version `0.1.4`
+is being prepared as a VSIX with Marketplace name `xessaa` and display name `Xessa CSS`. It is an
+MVP with a deliberately small, honest
 feature set — read [compatibility](docs/compatibility.md) and
 [known limitations](docs/known-limitations.md) before adopting it. The normative language definition
 is [SPECIFICATION.md](SPECIFICATION.md); architecture decisions are recorded in
@@ -102,12 +101,12 @@ Add `map-types: true` (or `output.mapTypes` in `xessa.config.json`) to also writ
 `generated/maps/button.map.d.ts` with the same bindings as literal types. Declarations are opt-in
 (CSSX-A52).
 
-The complete, committed output is in [`https://github.com/MARKjotep/xessa/tree/main/https://github.com/MARKjotep/xessa/tree/main/examples/basic/`](https://github.com/MARKjotep/xessa/tree/main/https://github.com/MARKjotep/xessa/tree/main/examples/basic/). For the full language
+The complete, committed output is in [`examples/basic/`](examples/basic/). For the full language
 tour, CLI/editor reference and theming recipes, read the **[full usage guide](docs/usage.md)**.
 
 ## Install
 
-`@xessa/compiler` and `@xessa/cli` **0.1.2** are live on npm (published 2026-11-27) — see
+`@xessa/compiler` and `@xessa/cli` **0.1.5** are the latest published npm releases — see
 [docs/release.md](docs/release.md). Install the current release with:
 
 ```sh
@@ -124,11 +123,12 @@ or `npx @xessa/cli` (or `node node_modules/@xessa/cli/dist/index.js`) with Node.
 package is unavailable; use `npx @xessa/cli`, or install `@xessa/cli` first so the local `xessa` bin
 is available (`bunx xessa`).
 
-The VS Code extension is **not published to the Marketplace yet** (PP4b deferred). Build the local
-VSIX from this checkout and install it by hand:
+The VS Code extension is **not published to the Marketplace yet**; the `0.1.4` VSIX is prepared, but
+Marketplace authentication needs to be refreshed for publisher `xessa`. Build the local VSIX from
+this checkout and install it by hand:
 
 ```sh
-bun run release:check      # also produces packages/vscode/xessa-0.1.0.vsix
+bun run release:check      # also produces packages/vscode/xessaa-0.1.4.vsix
 # Extensions view → … → Install from VSIX
 ```
 
@@ -170,7 +170,7 @@ To build from a source checkout instead of the npm packages:
 bun install
 bun run --cwd packages/compiler build
 bun run --cwd packages/cli build
-(cd https://github.com/MARKjotep/xessa/tree/main/examples/basic && node ../../packages/cli/dist/index.js build)
+(cd examples/basic && node ../../packages/cli/dist/index.js build)
 ```
 
 ## Output configuration
@@ -279,8 +279,8 @@ pretty-vs-minified parity.
 xessa/
   README.md / SPECIFICATION.md / CHANGELOG.md / LICENSE
   docs/                  grammar, cascade, configuration, compatibility, performance, ADRs
-  https://github.com/MARKjotep/xessa/tree/main/examples/              basic, responsive, variables, jsx, custom-output, overrides,
-                         groups, portfolio, modules (built output committed)
+  examples/              basic, responsive, variables, jsx, custom-output, overrides,
+                         groups, portfolio, modules, life-notes (built output committed)
   packages/
     compiler/            lexer, parser, resolver, transformer, generators (zero runtime deps)
     cli/                 build, check, watch, clean, config, output planner writer
@@ -304,7 +304,7 @@ pure and filesystem-independent through an injected host.
 - [docs/performance.md](docs/performance.md) — measured benchmark numbers and machine context.
 - [docs/known-limitations.md](docs/known-limitations.md) — operational gaps and release blockers.
 - [docs/decisions/](docs/decisions/) — ADRs.
-- [https://github.com/MARKjotep/xessa/tree/main/examples/](https://github.com/MARKjotep/xessa/tree/main/examples/) — nine working examples with committed output.
+- [examples/](examples/) — ten working examples with committed output.
 
 ## License
 

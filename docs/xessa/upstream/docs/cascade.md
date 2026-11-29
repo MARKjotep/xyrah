@@ -158,11 +158,12 @@ order, then the use-site block's declarations in authored order
 }
 ```
 
-Every default is still emitted — `padding: 12px` and the group's `border-radius: 8px` included —
-then the use-site lines follow. The override wins only because the use-site declaration comes
-**later at equal specificity**, exactly the "later base declaration wins" rule above; the compiler
-never filters, reorders, deduplicates or rewrites the group's lines. `.panel` keeps `border` and the
-group's radius, `.tile` keeps everything except the radius.
+Every distinct default is still emitted — `padding: 12px` and the group's `border-radius: 8px`
+included — then the use-site lines follow. The override wins only because the use-site declaration
+comes **later at equal specificity**, exactly the "later base declaration wins" rule above. The
+compiler may prune an earlier exact duplicate inside one expanded use only when no intervening
+declaration can affect that property's family (ADR-0028); it does not merge distinct declarations.
+`.panel` keeps `border` and the group's radius, `.tile` keeps everything except the radius.
 
 Two consequences are pinned by ADR-0017 and its tests, and are by design rather than bugs:
 
@@ -367,7 +368,7 @@ bun run test:browser          # Playwright: Chromium (required), Firefox and Web
 bunx playwright test --project=chromium
 ```
 
-Specs live in [`tests/browser/specs/`](https://github.com/MARKjotep/xessa/tree/main/tests/browser/specs/):
+Specs live in [`tests/browser/specs/`](../tests/browser/specs/):
 
 | Spec | What it proves |
 |---|---|
@@ -381,7 +382,7 @@ Specs live in [`tests/browser/specs/`](https://github.com/MARKjotep/xessa/tree/m
 The harness compiles every scenario through the public `compile()` API and serves generated CSS to
 the browser; no stylesheet is hand-written. Current recorded result (CSSX-BROWSER-01): **96 passed**
 — 32 tests on each of Chromium, Firefox and WebKit, with no console errors, page errors, failed
-requests or HTTP ≥ 400 responses. See [`tests/browser/README.md`](https://github.com/MARKjotep/xessa/blob/main/tests/browser/README.md) for
+requests or HTTP ≥ 400 responses. See [`tests/browser/README.md`](../tests/browser/README.md) for
 engine setup and harness details.
 
 ## See also

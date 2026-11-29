@@ -12,7 +12,7 @@ specification disagree, the specification wins. CLI command reference:
 - [grammar.md](grammar.md) — lexical rules, grammar, decisions D1–D3.
 - [cascade.md](cascade.md) — the emitted-order contract with browser evidence.
 - [known-limitations.md](known-limitations.md) — what v0.1 does not do.
-- [examples/](https://github.com/MARKjotep/xessa/tree/main/examples/) — nine working projects with committed output.
+- [examples/](../examples/) — ten working projects with committed output.
 
 ---
 
@@ -21,7 +21,7 @@ specification disagree, the specification wins. CLI command reference:
 ### 1.1 Install
 
 Xessa requires Node.js ≥ 20 or Bun. The compiler is pure ESM with no runtime dependencies.
-`@xessa/compiler` and `@xessa/cli` **0.1.2** are live on npm (published 2026-11-27) — see
+`@xessa/compiler` and `@xessa/cli` **0.1.5** are the latest published npm releases — see
 [release.md](release.md). Install the current release with:
 
 ```sh
@@ -235,6 +235,7 @@ them unqualified or under a namespace; `$ns.member` addresses the namespace.
 ```xessa
 @use "./tokens.cssx";              // unqualified: $spacing, $radius
 @use "./layout.cssx" as layout;    // namespaced: $layout.gutter
+@use "@acme/design-tokens" as design; // installed package: $design.brand
 
 @variables {
   gap: $layout.gutter;
@@ -254,7 +255,7 @@ them unqualified or under a namespace; `$ns.member` addresses the namespace.
 - There is no implicit transitive re-export. Duplicate local definitions and cycles are errors.
 - Namespaced imports remain independent even when the same module is imported twice.
 
-The complete example is [`examples/variables`](https://github.com/MARKjotep/xessa/tree/main/examples/variables/).
+The complete example is [`examples/variables`](../examples/variables/).
 
 **Terminology: variables vs runtime tokens.** The two token blocks differ in **when** the value is
 resolved, not in how you reference it:
@@ -325,6 +326,25 @@ namespace (`$theme.primary`). Duplicate runtime property names inside one build 
 order — style-imported modules first, then other token modules, entry last — with no conflict
 diagnostic ([ADR-0016](decisions/ADR-0016-runtime-token-override.md)). Runtime tokens are emitted
 per consuming entrypoint.
+
+**Naming a runtime property inside `var()`.** The first argument of `var()` is a property name, not a
+value, so Xessa accepts a runtime token there and writes the prefixed name for you:
+
+```xessa
+@runtime { primary: #2563eb; }
+
+.card {
+  color: var($primary, #333);          // .ui-card { color: var(--ui-primary, #333); }
+  border-color: var(--ui-primary);     // hand-written names are untouched
+}
+```
+
+The shorthand applies only when the reference is the **whole** first argument. Other positions keep
+their normal rendering: `var(--brand, $primary)` becomes `var(--brand, var(--ui-primary))`, and
+`var($a, var($b, red))` becomes `var(--ui-a, var(--ui-b, red))`. Nesting, `VAR(`, surrounding
+whitespace and the fallback text are preserved. A compile-time token in the name position is
+`XESSA2001` — it would emit a literal value where a property name belongs — so use a `@runtime` token
+or write `var(--name)` directly. Group defaults still reject runtime references in every position.
 
 ### 2.5 Media aliases, inline variants and conditional blocks
 
@@ -403,13 +423,16 @@ one media-query expression; comma lists and some `not`/`only` combinations are `
 media lists in a native `@media` prelude pass through unchanged. In the editor, every variant marker
 (`@md`, `@dark`, `@xl+dark`, block headers and `@media-types` captions) uses the `markup.deleted`
 scope, painted orange/red and distinct from numeric values and the five semantic token kinds. See
-[`examples/responsive`](https://github.com/MARKjotep/xessa/tree/main/examples/responsive/).
+[`examples/responsive`](../examples/responsive/).
 
 ### 2.6 Reusable declaration groups
 
 A group is a named, non-parametric set of declarations. Definitions are inert: they emit nothing.
 A use site is the same syntax inside a rule body and splices the defaults followed by the use-site
-declarations at the authored position. Overrides win through the ordinary cascade.
+declarations at the authored position. Overrides win through the ordinary cascade. A definition may
+also **compose** another group with a nested `@group.<base> { overrides }` statement
+([ADR-0025](decisions/ADR-0025-group-composition.md)): the base resolves in the defining module,
+its effective declarations expand first, then the composition block's overrides, in authored order.
 
 ```xessa
 @group.card {
@@ -451,23 +474,32 @@ declarations at the authored position. Overrides win through the ordinary cascad
 ```
 
 Rules that always hold ([ADR-0017](decisions/ADR-0017-reusable-declaration-groups.md),
-[SPECIFICATION.md §3.7](../SPECIFICATION.md)):
+[ADR-0025](decisions/ADR-0025-group-composition.md), [SPECIFICATION.md §3.7](../SPECIFICATION.md)):
 
-- Both blocks take **declarations only**. A nested rule, conditional block or native at-rule inside
-  a definition or use site is `XESSA1001`.
+- A definition takes declarations and nested composition statements. A use-site block and a
+  composition block's overrides take **declarations only**. A nested rule, conditional block or
+  native at-rule inside any of them is `XESSA1001`, and a `@group.` statement inside a use-site block
+  is `XESSA1001`, not composition.
 - The use-site **block is required**; a bare `@group.card;` is `XESSA1001`.
-- Groups are not mixins: no parameters, arguments, interpolation, `@apply`, chaining, variant use
-  sites or `$group.<name>` values.
+- Groups are not mixins: no parameters, arguments, interpolation, `@apply`, variant use sites or
+  `$group.<name>` values. Composition is allowed only as a definition-body statement.
+- Composition expands textually on every path: repeated group targets and diamonds are traversed each
+  time. Safe exact duplicate declarations in the completed use-site sequence may then be pruned under
+  [ADR-0028](decisions/ADR-0028-safe-group-deduplication.md). A cycle or a chain deeper than 64
+  compositions is `XESSA2001` at the offending nested statement;
+  only that statement is omitted. Unused definitions stay inert, so an unreachable broken
+  composition is not diagnosed.
 - A module sees its own groups plus those of `@use "…" styles` modules; token-only imports expose
   none. A local definition shadows an imported one; two visible imported definitions are `XESSA2001`
-  at the use site.
-- Defaults resolve against the defining module's tokens. A `@runtime` reference in a default is
-  `XESSA2001`; author runtime customization in the use-site block instead.
+  at the use site. Composition targets resolve in the defining module, so a consumer cannot rebind
+  the base by defining a same-named group.
+- Defaults and composition overrides resolve against the module that authored them. A `@runtime`
+  reference in either is `XESSA2001`; author runtime customization in the use-site block instead.
 - A default authored `!important` is not beaten by a plain use-site declaration. A use-site base
   declaration beats an earlier inline-variant default at every width — the documented cascade
   consequence, not a bug.
 
-See [`examples/groups`](https://github.com/MARKjotep/xessa/tree/main/examples/groups/) and [`examples/portfolio`](https://github.com/MARKjotep/xessa/tree/main/examples/portfolio/).
+See [`examples/groups`](../examples/groups/) and [`examples/portfolio`](../examples/portfolio/).
 
 ### 2.7 `@keyframes` and `$keyframes.<name>`
 
@@ -492,6 +524,8 @@ nested inside a rule or another at-rule block stay native-only and cannot be ref
 ([ADR-0018](decisions/ADR-0018-keyframes-visibility-and-exclusions.md)). A module sees its own names
 plus those of `@use "…" styles` modules; a token-only import exposes none. Duplicate names across
 merged modules are not conflicts — both blocks emit and CSS cascade order decides.
+Imported names keep the built-in `$keyframes.<name>` spelling even when the `@use` also has an
+`as` token alias; keyframes do not become `$alias.<name>` members.
 
 ### 2.8 Imports and rule merging (`styles`)
 
@@ -500,12 +534,18 @@ merged modules are not conflicts — both blocks emit and CSS cascade order deci
 @use "./layout.cssx" as layout;          // namespaced tokens only
 @use "./components.cssx" styles;         // tokens + rules merged
 @use "./theme.cssx" as theme styles;     // namespaced tokens + rules merged
+@use "./motion.cssx" styles;             // tokens + rules + keyframes merged
 ```
 
 - **Without `styles`**, an import is token-only and never imports rules.
 - **With `styles`** ([ADR-0014](decisions/ADR-0014-rule-merge-imports.md)), the module's rules are
   merged ahead of the importing file's own rules, depth-first in authored `@use` order, each module
   once.
+- Style imports also expose the module's emitted top-level `@keyframes` through the built-in
+  `$keyframes` namespace. For example, after `@use "./motion.cssx" styles;`, reference an imported
+  `fade` animation as `animation-name: $keyframes.fade;`. No `as` alias is needed for keyframes;
+  aliases only name imported tokens. Without `styles`, the keyframe block is not emitted and its name
+  is not visible.
 - Merged rules keep the imported module's own `@setup prefix`. The importing file's prefix, API
   prefix and project `classes.prefix` never leak into them.
 - The importing build writes one merged class map covering its own classes plus every style-imported
@@ -520,13 +560,51 @@ merged modules are not conflicts — both blocks emit and CSS cascade order deci
 - Style-imported modules do not emit their own artifacts in the importing build. A module-only file
   marks itself `@setup { module: true; }`, which suppresses its own CSS, map and declarations unless
   those keys are authored explicitly.
-- Imports are relative, workspace-contained and non-executable. Cycles through any `@use` edge are
-  `XESSA2001` at the edge that closes the cycle.
+- Relative imports are workspace-contained. Bare imports resolve installed packages within
+  workspace `node_modules` ancestors and obey the package's `exports` map. Package exports must
+  select `.cssx` files; resolution does not fetch packages or execute code. See
+  [CSSX package imports](#29-cssx-package-imports). Cycles through any `@use` edge are `XESSA2001`
+  at the edge that closes the cycle.
 
 The portfolio example's import graph is documented in
-[`examples/portfolio/README.md`](https://github.com/MARKjotep/xessa/blob/main/examples/portfolio/README.md).
+[`examples/portfolio/README.md`](../examples/portfolio/README.md).
 
-### 2.9 `!important` is per value segment
+### 2.9 CSSX package imports
+
+Install the package with your package manager, then use its exported CSSX entry by package name.
+Xessa only resolves files already present in `node_modules`; it never contacts a registry.
+
+```cssx
+@use "@acme/design-system" as design;       // package root, tokens only
+@use "@acme/design-system/button" styles;    // exact subpath, tokens and rules
+```
+
+Package authors expose CSSX sources with `exports`. The `xessa` condition is preferred, followed
+by `default`, so the same package can provide a JavaScript entry to other tools:
+
+```json
+{
+  "exports": {
+    ".": { "xessa": "./src/index.cssx", "default": "./dist/index.js" },
+    "./button": { "xessa": "./src/button.cssx", "default": "./dist/button.js" }
+  }
+}
+```
+
+Only exact export keys and string or `xessa`/`default` condition targets are supported. Wildcards,
+arrays, arbitrary Node conditions, unexported paths and selected targets that do not end in
+`.cssx` produce `XESSA2001` at the `@use` statement. If `exports` is absent, consumers may import
+an explicit `.cssx` subpath; package-root imports require an explicit export. Resolution searches
+the nearest `node_modules` ancestor up to the workspace root and rejects canonical symlink targets
+that leave the workspace. Yarn Plug'n'Play is not supported.
+
+Compiler results keep CSSX module files in `dependencies`; package manifests that control export
+selection appear separately in `watchDependencies`. The CLI watcher monitors those manifests and
+rebuilds affected consumers when an export changes.
+
+See the CLI-buildable [`package-consumer` example](../examples/package-consumer/README.md).
+
+### 2.10 `!important` is per value segment
 
 `!important` belongs to the segment it terminates. It is never copied to another inline variant
 ([ADR-0003](decisions/ADR-0003-important-per-segment.md)):
@@ -584,7 +662,7 @@ existing output is unchanged. See [ADR-0024](decisions/ADR-0024-media-merge-grou
 
 A later base declaration **can** override an earlier conditional one. That is authored CSS and is
 documented rather than repaired; write the declaration you want last. See [cascade.md](cascade.md)
-for worked examples and the Playwright evidence in [`tests/browser/specs/`](https://github.com/MARKjotep/xessa/tree/main/tests/browser/specs/).
+for worked examples and the Playwright evidence in [`tests/browser/specs/`](../tests/browser/specs/).
 
 ### 3.2 JavaScript class maps
 
@@ -665,7 +743,7 @@ export declare const icon: "ui-icon";
 
 A map basename `classes.js` yields `classes.d.ts`. With declarations off (the default) the map is
 still written; only the declaration file is absent. See
-[`examples/jsx`](https://github.com/MARKjotep/xessa/tree/main/examples/jsx/) for the type-check command.
+[`examples/jsx`](../examples/jsx/) for the type-check command.
 
 ### 3.3 CSS source maps
 
@@ -673,7 +751,7 @@ still written; only the declaration file is absent. See
 `<css-name>.map` beside the stylesheet, with `file`, workspace-relative `sources`,
 `sourcesContent`, and a trailing `/*# sourceMappingURL=<css-name>.map */` comment. No source map is
 written when CSS emission is off. The class map is not a source map; it is a runtime module.
-[`examples/custom-output`](https://github.com/MARKjotep/xessa/tree/main/examples/custom-output/) demonstrates both.
+[`examples/custom-output`](../examples/custom-output/) demonstrates both.
 
 ### 3.4 Output planning, destinations and the manifest
 
@@ -1005,8 +1083,8 @@ entry, including importers of a changed module.
 
 ## 6. Theming recipe: runtime tokens and a theme switch
 
-The pattern shared by [`examples/overrides`](https://github.com/MARKjotep/xessa/tree/main/examples/overrides/) and
-[`examples/portfolio`](https://github.com/MARKjotep/xessa/tree/main/examples/portfolio/) is:
+The pattern shared by [`examples/overrides`](../examples/overrides/) and
+[`examples/portfolio`](../examples/portfolio/) is:
 
 1. Put theme values in a `@runtime` block in a module and import it with `styles`:
 
@@ -1053,17 +1131,18 @@ for a new selector.
 
 | Example                                       | Shows                                                                                                                                               |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`basic`](https://github.com/MARKjotep/xessa/tree/main/examples/basic/)                 | A feature tour: `@setup`, namespaced and runtime tokens, an unused group, inline variants, nesting, keyframes, independent output directories.      |
-| [`responsive`](https://github.com/MARKjotep/xessa/tree/main/examples/responsive/)       | Inline variants, combined aliases, file `@media-types`, rule-scoped conditional blocks.                                                             |
-| [`variables`](https://github.com/MARKjotep/xessa/tree/main/examples/variables/)         | Unqualified/namespaced `@use`, local override, runtime custom properties.                                                                           |
-| [`jsx`](https://github.com/MARKjotep/xessa/tree/main/examples/jsx/)                     | A generated class map consumed from a React-style component, with `map-types: true`.                                                                |
-| [`custom-output`](https://github.com/MARKjotep/xessa/tree/main/examples/custom-output/) | Independent directories/names, `emit-css: false`, source map, classes.js → classes.d.ts.                                                            |
-| [`overrides`](https://github.com/MARKjotep/xessa/tree/main/examples/overrides/)         | Every runtime token strategy: style imports, entry override, compile-time local, namespace, imported keyframe.                                      |
-| [`groups`](https://github.com/MARKjotep/xessa/tree/main/examples/groups/)               | `@group` definitions plus per-use-site overrides, `!important`, inline-variant defaults.                                                            |
-| [`portfolio`](https://github.com/MARKjotep/xessa/tree/main/examples/portfolio/)         | Full showcase: tokens, runtime theme switch, groups, keyframes, one merged stylesheet.                                                              |
-| [`modules`](https://github.com/MARKjotep/xessa/tree/main/examples/modules/)             | No `exclude` list and no config: self-declared `module: true` files, one merged stylesheet, `map-inherit: false`, a two-destination `css-dir` list. |
+| [`basic`](../examples/basic/)                 | A feature tour: `@setup`, namespaced and runtime tokens, an unused group, inline variants, nesting, keyframes, independent output directories.      |
+| [`responsive`](../examples/responsive/)       | Inline variants, combined aliases, file `@media-types`, rule-scoped conditional blocks.                                                             |
+| [`variables`](../examples/variables/)         | Unqualified/namespaced `@use`, local override, runtime custom properties.                                                                           |
+| [`jsx`](../examples/jsx/)                     | A generated class map consumed from a React-style component, with `map-types: true`.                                                                |
+| [`custom-output`](../examples/custom-output/) | Independent directories/names, `emit-css: false`, source map, classes.js → classes.d.ts.                                                            |
+| [`overrides`](../examples/overrides/)         | Every runtime token strategy: style imports, entry override, compile-time local, namespace, imported keyframe.                                      |
+| [`groups`](../examples/groups/)               | `@group` definitions plus per-use-site overrides, `!important`, inline-variant defaults.                                                            |
+| [`portfolio`](../examples/portfolio/)         | Full showcase: tokens, runtime theme switch, groups, keyframes, one merged stylesheet.                                                              |
+| [`modules`](../examples/modules/)             | No `exclude` list and no config: self-declared `module: true` files, one merged stylesheet, `map-inherit: false`, a two-destination `css-dir` list. |
+| [`life-notes`](../examples/life-notes/)       | Editorial blog with five life notes; a single imported CSSX module defines a composed group library used by the page. |
 
-Seven examples build with no `xessa.config.json` at all (`overrides` and `groups` keep a minimal
+Eight examples build with no `xessa.config.json` at all (`overrides` and `groups` keep a minimal
 config for `classes.prefix`). Each directory contains its sources, committed `generated/` output and
 a build command; config-less examples carry a minimal `package.json` so the workspace root is the
 example directory. Outputs are deterministic; rebuilding rewrites identical bytes.
