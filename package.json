@@ -10,10 +10,16 @@
     "node": ">=20"
   },
   "scripts": {
-    "build:oven": "bun run --cwd packages/oven build"
+    "build:oven": "bun run --cwd packages/oven build",
+    "test:baseline": "bun test tests"
   },
   "devDependencies": {
+    "@modelcontextprotocol/core": "link:../rossa/node_modules/@modelcontextprotocol/core",
+    "@xessa/cli": "link:../xessa/packages/cli",
+    "@xessa/compiler": "link:../xessa/packages/compiler",
     "@xyrah/oven": "workspace:*",
-    "@xyrah/u": "workspace:*"
+    "@xyrah/u": "workspace:*",
+    "rossa": "link:../rossa",
+    "yvee": "link:../yvee"
   }
 }
