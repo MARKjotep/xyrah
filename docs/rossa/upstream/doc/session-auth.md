@@ -3,7 +3,7 @@
 `SessionAuthInterface` is the framework extension point for session storage.
 Create a concrete subclass that implements `fetchData`, `saveSession`, and
 `deleteSession` for your database or key-value store. The SQL-backed example
-used by this project is in [`test/Auth/session-auth-service.ts`](https://github.com/MARKjotep/rossa/blob/main/test/Auth/session-auth-service.ts);
+used by this project is in [`test/Auth/session-auth-service.ts`](../test/Auth/session-auth-service.ts);
 adapt it to your own schema and database connection.
 
 Once implemented, the session guard accepts the service instance. It loads the

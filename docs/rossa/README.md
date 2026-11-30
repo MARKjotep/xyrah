@@ -5,7 +5,7 @@ decorator-based routing, request guards, a response/context API, SSE and
 WebSocket routes, authentication building blocks, static-file serving and a
 small SQL repository layer. It runs on Bun only.
 
-- **Current package:** `rossa@0.1.6`.
+- **Current package:** `rossa@0.1.7`.
 - **Entry point:** the published package ships bundled JavaScript and TypeScript
   declarations under `dist/`; import the public API from `rossa`.
 
@@ -45,9 +45,13 @@ bun add rossa
 - **Sessions and JWT.** `session(auth, options?)` persists after `next()`;
   `requireSession()` gates routes. JWT guards expose refresh claims and reject
   with `invalid`, `expired` or `reused` error codes.
+- **Validation.** The `z` namespace provides typed parsing, coercion, and JSON
+  Schema output. It integrates with request validation guards and MCP tool
+  input schemas; it is a focused Zod-like API, not the full Zod package.
 - **SQL and MCP.** `createSqliteDatabase`, `DbRepository` and `DbSchema` provide
-  SQLite persistence without migration tooling. `@mcp` mounts a stateless
-  Streamable HTTP MCP endpoint; `registerMCP` wires the controller.
+  SQLite persistence without migration tooling. `registerMCP` mounts decorated
+  `McpController` classes; class guards and request context reach
+  `build(server, ctx)`, while `@mcp(path, { origin })` configures the endpoint.
 
 ## Where Rossa fits
 
@@ -61,10 +65,11 @@ The served app's build and CSS contracts are in the fullstack guide:
 - [Rossa deep reference](../fullstack-guide.md#rossa-deep-reference)
 - [Getting started](../fullstack-guide.md#getting-started)
 
-The fullstack guide pins runtime-verified behavior — redirect safety, HEAD and
-OPTIONS dispatch, static-file ranges and validators, session persistence and MCP
-protocol handling. Where the upstream README's prose is older than the
-installed runtime, the guide's pinned description wins.
+The fullstack guide records runtime-verified behavior with its probe version,
+including redirect safety, HEAD and OPTIONS dispatch, static-file ranges and
+validators, session persistence and MCP protocol handling. It also documents
+the Rossa 0.1.7 MCP controller contract. Where upstream prose is older than the
+installed runtime, use the guide's explicitly pinned description.
 
 ## Documentation
 
@@ -73,6 +78,7 @@ installed runtime, the guide's pinned description wins.
 | [Upstream README](upstream/README.md) | Install, create a server, routes, guards, static files, WebSockets, auth |
 | [Feature reference](upstream/doc/features.md) | The complete feature reference |
 | [Guards](upstream/doc/guards.md) | Guard behavior, factories and examples |
+| [Schema validation](upstream/doc/schema.md) | `z` builders, parsing, coercion and JSON Schema |
 | [WebSockets](upstream/doc/websockets.md) | WS controllers, topics and publish |
 | [Session auth](upstream/doc/session-auth.md) | Session stores, cookies and login flow |
 | [Database](upstream/doc/db.md) | SQLite helpers, repositories and dialects |
@@ -80,7 +86,7 @@ installed runtime, the guide's pinned description wins.
 | [Scopes](upstream/doc/scopes.md) | Scope overview |
 | [Routing style](upstream/doc/routing-style.md) | Routing conventions |
 | [Dialect guide](upstream/src/db/dialects/README.md) | Adding a database dialect |
-| [WebSocket examples](upstream/src/wss/examples/README.md) | Group chat, direct message and bot controllers |
+| [WebSocket examples](upstream/examples/wss/README.md) | Group chat, direct message and bot controllers |
 
 Runnable examples are copied with their sources and READMEs:
 
@@ -91,6 +97,6 @@ Runnable examples are copied with their sources and READMEs:
 - [WebSocket direct message](upstream/examples/ws-direct-message/README.md)
 - [WebSocket group chat](upstream/examples/ws-group-chat/README.md)
 
-The mirrored docs and examples come from the rossa 0.1.6 checkout. Links to
+The mirrored docs and examples come from the rossa 0.1.7 checkout. Links to
 test fixtures and other source-only files point at the canonical
 [rossa repository](https://github.com/MARKjotep/rossa).

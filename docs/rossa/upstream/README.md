@@ -1,9 +1,29 @@
 # Rossa
 
-Rossa is a Bun HTTP server with decorator-based routing, request guards, a
-response/context API, SSE, WebSocket routes, authentication building blocks,
-and a small SQL repository layer. This README is the quick start; see
+Rossa is a Bun and TypeScript web framework with decorator-based routing,
+request guards, HTTP and WebSocket servers, MCP endpoints, authentication, and
+typed database tools. This README is the quick start; see
 [`doc/features.md`](doc/features.md) for the complete feature reference.
+
+## Features
+
+| Area | Included features |
+| --- | --- |
+| [**Application and routing**](doc/routing-style.md) | Bun server startup options and ready callbacks; class and method route decorators; HTTP methods, path parameters, base paths, `OPTIONS` handling, and centralized registration for HTTP, WebSocket, and MCP controllers. |
+| [**Requests and responses**](doc/features.md#request-context-and-responses) | Typed request context; JSON, query, form, and multipart access; response helpers for JSON, text, HTML, redirects, cookies, and files; negotiated compression; byte ranges, ETags, and conditional responses; server-sent events. |
+| [**Guards and validation**](doc/guards.md) | Global, controller, and method guard pipelines; built-ins for authentication, CORS, CSRF, content type, URL and input checks, rate limits, security headers, static files, and error handling; custom guard factories. |
+| [**Schemas**](doc/schema.md) | Zod-inspired `z` builders for objects, strings, numbers, booleans, and arrays; typed inference, coercion, optional/nullable/default values, structured parse issues, JSON Schema, and Standard Schema support. |
+| [**Static files**](doc/features.md#static-files) | Root-confined file serving, extension allowlists, small-file caching, ETags, conditional requests, and development mode with caching disabled. |
+| [**WebSockets**](doc/websockets.md) | Decorated controllers and lifecycle hooks; per-connection state; handshake guards and capacity checks; topic subscriptions, broadcasts, membership, presence, and persisted history; payload, rate, and backpressure limits. |
+| [**MCP**](doc/features.md#mcp-model-context-protocol) | Streamable HTTP controllers for tools, resources, and prompts; per-controller paths and Origin rules; global and class guards; request context passed to `build(server, ctx)`. |
+| [**Authentication**](doc/features.md#authentication) | JWT signing and verification, refresh-token rotation and reuse protection, plus pluggable server-side sessions with typed data and session rotation. |
+| [**Database**](doc/db.md) | Typed `DbSchema` definitions and `DbRepository` CRUD, filters, transactions, indexes, schema synchronization, and inspection; SQLite with WAL plus PostgreSQL, MySQL, and MariaDB dialects. |
+| **Typed application state and testing** | [`Field`](doc/field-scopes.md) decorators and shared [`Scope`](doc/scopes.md) values; [`app.test(request)`](#test-requests-without-starting-a-server) for running requests through the router without opening a socket; a configurable WebSocket load harness. |
+
+See the [feature reference](doc/features.md) for the full API, or open a focused
+guide for [guards](doc/guards.md), [schema validation](doc/schema.md),
+[WebSockets](doc/websockets.md), [sessions](doc/session-auth.md), or the
+[database layer](doc/db.md).
 
 ## Install
 
@@ -269,8 +289,11 @@ responses never advertise `Content-Encoding`.
 Decorate a `Websocket` subclass with `@wss(path)` and register it with
 `app.registerWSS`. Its `open`, `message`, `close`, and `drain` methods handle the
 connection lifecycle. Guards on the WebSocket route can place verified identity
-in `ctx.data`; Rossa copies that data to `this.contextData` before calling
-`open`.
+in `ctx.data`; Rossa carries that data to `this.contextData` before calling
+`open`. `capacityTopics(ctx)` receives the full request context before upgrade;
+the long-lived lifecycle hooks use connection state instead. Copy values such
+as `ctx.session` or `ctx.jwtData` into `ctx.data` in a guard if the controller
+needs them after the handshake.
 
 ```ts
 import { Rossa, Websocket, wss } from "rossa";
@@ -339,17 +362,21 @@ declare tools, resources, and prompts in `build`, then register the decorated
 class:
 
 ```ts
-import { McpController, McpServer, Rossa, mcp } from "rossa";
+import { McpController, McpServer, Rossa, authBearer, mcp, use } from "rossa";
+import type { ctx as RossaContext } from "rossa";
 
 const app = new Rossa();
 
 @mcp("/mcp", { origin: "https://app.example.com" })
+@use(authBearer(async (_ctx, token) => token === process.env.MCP_TOKEN))
 class Assistant extends McpController {
-  build(server: McpServer) {
+  build(server: McpServer, ctx: RossaContext) {
     server.registerTool(
       "echo",
       { description: "Echo a fixed value" },
-      async () => ({ content: [{ type: "text", text: "ok" }] }),
+      async () => ({
+        content: [{ type: "text", text: `Request: ${ctx.req.method}` }],
+      }),
     );
   }
 }
@@ -357,16 +384,22 @@ class Assistant extends McpController {
 app.registerMCP(Assistant);
 ```
 
-For an explicit path without a controller class, pass a per-request factory:
-`app.registerMCP("/mcp", (context) => new McpServer({ name: "raw", version: "1.0.0" }))`.
+Pass multiple decorated controllers to `registerMCP` in one call when needed;
+each controller uses its own path and Origin settings from `@mcp`.
+`build(server, ctx)` receives the Rossa request context after global and class
+guards run. Capture authenticated state in tool callbacks for request-level
+authorization and tenant-scoped data access.
 
 `origin` accepts full origins, bare hostnames, or scheme wildcards
 (`"https://*"` allows any https origin and rejects http, `"http://*"` the
 reverse, and `"moz-extension://*"` keeps the SDK's extension behavior). Requests
 without an `Origin` header always pass. POST is served, GET and DELETE return
 `405`, and OPTIONS/HEAD return `404`. Global `app.use(...)` guards run before
-the endpoint and can block it, but header-only guards such as `cors()` do not
-decorate the SDK's response; use `origin` or handle MCP CORS at a proxy.
+class-level `@use(...)` guards, which run before Origin validation and the SDK
+handler. Re-registering the same path replaces the endpoint and its class guard
+policy. Header-only guards such as `cors()` do not decorate the SDK's response.
+The `origin` option validates MCP request origins; browser CORS response headers
+need separate handling at a proxy.
 
 See the [MCP chapter](doc/features.md#mcp-model-context-protocol) and the
 [official TypeScript SDK docs](https://ts.sdk.modelcontextprotocol.io/v2/).
@@ -379,7 +412,7 @@ Inspector, and curl examples.
 ## Test requests without starting a server
 
 `app.test(request)` runs a `Request` through the same router pipeline and
-returns a `Response`. The runnable [`https://github.com/MARKjotep/rossa/blob/main/test.ts`](https://github.com/MARKjotep/rossa/blob/main/test.ts) shows HTTP, guards,
+returns a `Response`. The runnable [`test.ts`](test.ts) shows HTTP, guards,
 WebSockets, and this method.
 
 ```ts
@@ -411,21 +444,28 @@ and `DbSchemaIndex`; the WebSocket types `WssSocketData`, `TopicMember`,
 The 0.1.6 surface adds `StaticFilesOptions.dev` and the optional `res.file()`
 metadata fields `ranges`, `etag`, and `lastModified`.
 
+The 0.1.7 patch adds class-level MCP guards, passes request context into
+`McpController.build(server, ctx)`, and adds variadic
+`RouterManager.registerMCP(...ControllerClasses)`. Register decorated
+`McpController` classes, and configure allowed origins with
+`@mcp(path, { origin })`.
+
 ## Documentation and examples
 
 | Document                                                   | Contents                                                   |
 | ---------------------------------------------------------- | ---------------------------------------------------------- |
 | [`doc/features.md`](doc/features.md)                       | Complete feature and API reference.                        |
 | [`doc/guards.md`](doc/guards.md)                           | Guard behavior, ordering, and custom guards.               |
+| [`doc/schema.md`](doc/schema.md)                           | Built-in `z` schemas, inference, parsing, coercion, and JSON Schema. |
 | [`doc/websockets.md`](doc/websockets.md)                   | WebSocket client contract, lifecycle, and limits.          |
 | [MCP TypeScript SDK](https://ts.sdk.modelcontextprotocol.io/v2/) | Official MCP server docs for tools, resources, and prompts. |
 | [`doc/session-auth.md`](doc/session-auth.md)               | Session service implementation and login backend example.  |
 | [`doc/db.md`](doc/db.md)                                   | Repository, schema, dialects, and schema synchronization.  |
 | [`doc/field-scopes.md`](doc/field-scopes.md)               | Typed `Field` decorators and shared [`Scope`](doc/scopes.md) values. |
 | [`doc/routing-style.md`](doc/routing-style.md)             | Route registration and matching model.                     |
-| [`src/wss/examples/README.md`](src/wss/examples/README.md) | Group chat, direct message, and bot examples.              |
+| [`examples/wss/README.md`](examples/wss/README.md) | Group chat, direct message, and bot examples.              |
 
-Run the sample with `bun run https://github.com/MARKjotep/rossa/blob/main/test.ts`.
+Run the sample with `bun run test.ts`.
 
 ## Load harness
 

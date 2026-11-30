@@ -4,7 +4,7 @@
 
 > **Renamed:** XYRAH was formerly known as ohmyqt; packages formerly under the `@ohmyqt` scope publish as `@xyrah`.
 
-> **Part of the [XYRAH suite documentation](../README.md).** The other stack pins were behavior-verified on 2026-11-27 (`yvee` 0.1.7, `rossa` 0.1.6, `@xyrah/oven` 0.0.2). Xessa's metadata and language docs were refreshed on 2026-11-29 for the linked local `@xessa/cli`/`@xessa/compiler` 0.1.7 checkout; 0.1.7 is release-prep and not yet published (0.1.5 is the latest published version). Re-probe after package upgrades. Per-framework entry points: [Xessa](xessa/README.md) · [Yvee](yvee/README.md) · [Rossa](rossa/README.md).
+> **Part of the [XYRAH suite documentation](../README.md).** Linked package metadata was refreshed on 2026-11-30: `yvee` 0.1.7, `rossa` 0.1.7, and `@xyrah/oven` 0.0.4. Rossa's 0.1.7 MCP and SQLite updates are reflected below; its detailed HTTP and file-transport probes remain pinned to the versions shown in those sections. Xessa's metadata and language docs were refreshed on 2026-11-29 for the linked local `@xessa/cli`/`@xessa/compiler` 0.1.7 checkout; 0.1.7 is release-prep and not yet published (0.1.5 is the latest published version). Re-probe after package upgrades. Per-framework entry points: [Xessa](xessa/README.md) · [Yvee](yvee/README.md) · [Rossa](rossa/README.md).
 
 Last stack behavior probe: 2026-11-27 · Bun 1.4.5 (macOS). Xessa metadata/docs refreshed: 2026-11-29.
 
@@ -34,13 +34,14 @@ Rules of thumb:
 | `@xessa/cli`      | `xessa build/check/watch/clean/format` over `.cssx` sources          | 0.1.7     | local link     |
 | `@xessa/compiler` | Pure-TS compiler: CSS + JS class map (+ optional `.d.ts`)            | 0.1.7     | local link     |
 | `yvee`            | Client UI: reactive `State`, TSX, `@route` Pages, SSR + static export | 0.1.7     | ^0.1.7         |
-| `rossa`           | Bun HTTP server: `@route` controllers, guards, SSE, WS, MCP           | 0.1.6     | ^0.1.6         |
-| `@xyrah/oven`      | Bundler over `Bun.build` (`Oven`, `Roll`, `Cmd`)                      | 0.0.2     | ^0.0.2         |
+| `rossa`           | Bun HTTP server: `@route` controllers, guards, SSE, WS, MCP           | 0.1.7     | local link     |
+| `@xyrah/oven`      | Bundler over `Bun.build` (`Oven`, `Roll`, `Cmd`)                      | 0.0.4     | ^0.0.4         |
 | `@xyrah/u`         | Small helpers, mainly `log`                                           | 0.0.1     | link (local)   |
 
 - Versions checked against `node_modules/*/package.json` and the lockfile. Xessa is linked from the
-  sibling `../xessa` checkout; its 0.1.7 packages are prepared but unpublished. `@xyrah/u` is also a
-  local `link:` package; `@xyrah/oven` is versioned.
+  sibling `../xessa` checkout; its 0.1.7 packages are prepared but unpublished. Rossa is linked
+  from the sibling `../rossa` checkout at 0.1.7. `@xyrah/u` is also a local `link:` package;
+  `@xyrah/oven` is versioned.
 - Bun at last verification: **1.4.5**. Typing is not part of the build: Bun runs TypeScript directly. Without `@types/bun`, `Bun.*` globals and decorators need local stubs for `tsc`.
 - Xessa is at **v0.1**: `.cssx` is the source extension while the language ID, packages, CLI and `XESSA####` diagnostics keep the Xessa name. The compiler has no runtime dependency and no browser runtime.
 
@@ -530,22 +531,31 @@ Pinned at **rossa 0.1.2+**:
 
 ### MCP Streamable HTTP
 
-- Registration: `@mcp("/path")` + `registerMCP(Controller)` (class or instance) or `registerMCP(path, factory)`. Every POST builds a fresh `McpServer` (`build()` once per request, no duplicate registrations); `serverInfo` is `{ name: <controller class>, version: "0.0.0" }`; the path resolves under the app `basePath`; re-registering a path replaces the mount. Errors: an undecorated controller → `[MCP Error] <Class> is missing the @mcp decorator…`; a non-function factory → `TypeError [MCP Error] registerMCP(path, factory) requires an McpServerFactory function.`
-- Transport is POST-only and stateless (no `Mcp-Session-Id` is ever issued): responses are one `text/event-stream` `event: message` frame with `cache-control: no-cache, no-transform`, `connection: keep-alive`, `x-accel-buffering: no` and no `Content-Encoding`; notifications answer 202 with an empty body. GET answers 405 with `allow: POST` (`EVENT` slot inert on MCP mounts) and DELETE is the same 405 (no session to terminate). PUT/PATCH/OPTIONS/HEAD are empty 404s with no `Allow` (unlike `Methods` routes). Gates: 406 unless `Accept` includes both `application/json` and `text/event-stream`; 415 unless the POST `Content-Type` is JSON; 400 for malformed JSON or a non-JSON-RPC body.
-- Origin (0.1.5 matrix): no `Origin` header always passes (even with an allowlist); exact origins match scheme+host+**port**; hostname-only entries match either scheme and any port but not subdomains; `https://*` allows any https origin and rejects http, `http://*` is the inverse, non-web wildcards keep the SDK hostname-pattern path; omitting `origin` disables validation; a per-call `origin` overrides the decorator's option. Rejection is 403 `application/json` with JSON-RPC `-32000 Invalid Origin: <host>`. Global `use(...)` guards run **before** origin validation and before method dispatch.
-- Protocol: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05` and `2024-10-07` are echoed; anything else (including `2026-07-28`) is answered as `2025-11-25`, so rossa mounts are legacy-era only. `tools/list`, `tools/call` (incl. `structuredContent`), `resources/list|read`, `prompts/list|get` and `ping` validate against the SDK 2.4.0 schemas; missing tool arguments and throwing handlers are in-band `isError` results, while unknown tool/prompt/resource → `-32602` and unknown methods → `-32601`.
-- Divergences from the brief/d.ts: (1) GET is not an SSE server→client stream; (2) DELETE never terminates a session; (3) PUT/PATCH/OPTIONS/HEAD are bare 404s without `Allow`; (4) modern-era protocol versions downgrade instead of echoing; (5) decorated controllers never receive `McpRequestContext` (only raw factory mounts do). Unresolved: the modern-era MCP `_meta` path is untestable on this mount because the SDK has no client and rossa only speaks the legacy era.
+Registration and guard/context behavior are documented for **rossa 0.1.7**. The transport details below remain pinned to the **0.1.6** probe; the 0.1.7 changelog focuses on MCP registration/context and sample organization.
+
+- Register decorated controller classes only: `@mcp("/path", { origin })` plus `app.registerMCP(Controller)`; the variadic form accepts several classes. Controller instances, raw path/factory pairs and per-call options are no longer accepted by `registerMCP`; lower-level MCP factory helpers remain available. Each class owns its path and Origin policy. The path resolves under `basePath`, and registering the same path replaces the existing endpoint. An undecorated controller throws an MCP error.
+- Each exchange creates a fresh controller and `McpServer`; `build(server, ctx)` runs once before SDK handling. `ctx` is the Rossa request context after global and class-level `@use(...)` guards, so callbacks can capture request-specific identity or tenant state. Class guards follow the normal route guard pipeline, including inherited guards without sharing policy between sibling controllers. Keep shared services such as database adapters outside the controller instance. `serverInfo` is `{ name: <controller class>, version: "0.0.0" }`.
+- Transport (probed at 0.1.6): POST-only and stateless (no `Mcp-Session-Id` is issued). Responses are one `text/event-stream` `event: message` frame with `cache-control: no-cache, no-transform`, `connection: keep-alive`, `x-accel-buffering: no` and no `Content-Encoding`; notifications answer 202 with an empty body. GET answers 405 with `allow: POST` (`EVENT` slot inert on MCP mounts), and DELETE is the same 405. PUT/PATCH/OPTIONS/HEAD are empty 404s with no `Allow` (unlike `Methods` routes). Gates: 406 unless `Accept` includes both `application/json` and `text/event-stream`; 415 unless the POST `Content-Type` is JSON; 400 for malformed JSON or a non-JSON-RPC body.
+- Origin (0.1.5 matrix): no `Origin` header always passes (even with an allowlist); exact origins match scheme+host+**port**; hostname-only entries match either scheme and any port but not subdomains; `https://*` allows any https origin and rejects http, `http://*` is the inverse, and non-web wildcards keep the SDK hostname-pattern path. Omitting `origin` disables validation; configure it on `@mcp`, since registration no longer accepts per-call overrides. Rejection is 403 `application/json` with JSON-RPC `-32000 Invalid Origin: <host>`. Global guards run before class guards, Origin validation and method dispatch.
+- Protocol (SDK 2.4.0 probe): `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05` and `2024-10-07` are echoed; anything else (including `2026-07-28`) is answered as `2025-11-25`. `tools/list`, `tools/call` (including `structuredContent`), `resources/list|read`, `prompts/list|get` and `ping` validate against the SDK schemas; missing tool arguments and throwing handlers are in-band `isError` results, while unknown tool/prompt/resource → `-32602` and unknown methods → `-32601`.
+- Remaining SDK differences: GET is not an SSE server-to-client stream; DELETE does not terminate a session; PUT/PATCH/OPTIONS/HEAD are bare 404s; modern-era protocol versions downgrade instead of echoing. `build` receives Rossa `ctx`, not the SDK's `McpRequestContext`; use the lower-level factory API when that SDK context is needed. The modern-era MCP `_meta` path remains unverified on this mount.
 
 ### SQLite persistence
 
 Rossa's DB helpers (`createSqliteDatabase`, `DbRepository`, `DbSchema`) are the persistence layer:
 
 - Open with WAL, `synchronous` NORMAL, a busy timeout, and foreign keys; one database file per data slice under an app data directory, shared by related stores.
+- WAL allows readers while a writer commits, but SQLite still has one writer at a time. `NORMAL` protects against corruption but recent commits can be lost on power failure; `FULL` or `EXTRA` provides stronger durability (`EXTRA` is equivalent to `FULL` in WAL mode). Keep WAL files on a local filesystem, not a network share.
+- `sqliteWalCheckpoint()` defaults to `PASSIVE` and returns `{ busy, log, checkpointed }` page counts. `PASSIVE` makes best-effort progress; long-running readers can prevent `FULL`, `RESTART` or `TRUNCATE` from finishing. Set `busyTimeoutMs` to control waits on locks.
 - `DbSchema` + `DbRepository` + a lazy `#ensure()` that opens `Bun.SQL({ adapter: "sqlite", filename })`; every open/mount calls `repo.create()` (`CREATE TABLE IF NOT EXISTS`, plus declared `indices`). `-shm`/`-wal` sidecars are expected WAL artefacts.
 - Reads/writes go through the repository (`findMany({ where, orderBy, limit })`), not ad-hoc SQL. Prefer `createSqliteDatabase()` so the recommended PRAGMAs are applied.
 - **No migration tooling:** schema arrival is `CREATE TABLE IF NOT EXISTS` at init; an existing table is never altered. A column change needs a hand-written migration.
 - Stores must bind epoch-ms integers, never `Date`. `sqliteIntegrityCheck`, `sqliteWalCheckpoint` and `configureSqlite` overrides are pinned on file databases.
 - Write-ahead persistence pattern: persist each accepted write **before** echoing/broadcasting it, then replay stored rows oldest → newest as individual frames on connect, keeping live frames a distinct type.
+
+### Schema validation
+
+Rossa exports a focused Zod-like `z` namespace for typed request validation. Use `.parse()` when invalid data should throw and `.safeParse()` to inspect structured issues; `z.coerce` handles query/form strings. Pass schemas to `json()`, `validateQuery()` or `validateForm()` to populate validated context values. Schemas also expose `toJSONSchema()` and implement Standard Schema, including for MCP tool input schemas. This is not the full Zod API; see the [schema guide](rossa/upstream/doc/schema.md).
 
 ### Runtime corrections
 
@@ -563,7 +573,7 @@ Where installed behavior differs from docs/earlier types:
 Known framework behavior that affects usage at these pins; re-probe after upgrading.
 
 - **rossa 0.1.6 — B9 (low, open).** A `res.file()` 304 built from `meta` validators omits the `Vary: Accept-Encoding` its 200 emits. Workaround: set `Vary` with `res.header()` before answering — it survives into the 304.
-- **@xyrah/oven 0.0.2 — module-scope CSS binding.** A module-scope CSS default-import binding used outside `head()` crashes the HTML build (Bun's in-process import sees the CSS default as `{}`). Keep the CSS href expression inside `Page#head()`.
+- **@xyrah/oven 0.0.2 (last behavior probe) — module-scope CSS binding.** A module-scope CSS default-import binding used outside `head()` crashed the HTML build (Bun's in-process import saw the CSS default as `{}`). Oven 0.0.4 retains file as its default CSS loader, but this behavior has not been re-probed at 0.0.4; keep the CSS href expression inside `Page#head()`.
 - **yvee 0.1.4 — `props.children`.** Children arrive as rest args, never on `props.children` (silently empty in SSR). Take `...children: DOMContext[]`.
 
 ## Where the full docs live
@@ -572,7 +582,7 @@ The suite keeps the upstream documentation in this repository, mirroring the sou
 
 - [Xessa documentation](xessa/README.md) — language tour, specification, configuration, grammar, cascade, decisions and package READMEs.
 - [Yvee documentation](yvee/README.md) — getting started, state, scopes, routing, rendering, data and production notes.
-- [Rossa documentation](rossa/README.md) — feature reference, guards, WebSockets, sessions and JWT, SQL and runnable examples.
+- [Rossa documentation](rossa/README.md) — feature reference, schema validation, guards, WebSockets, sessions and JWT, SQL and runnable examples.
 
 For a pinned install, the packaged docs remain authoritative: `node_modules/yvee/README.md`, `node_modules/rossa/README.md`, `node_modules/@xessa/compiler/README.md` + `dist/*.d.ts`, `node_modules/@xessa/cli/README.md` and `node_modules/@xyrah/oven/README.md`.
 

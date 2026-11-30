@@ -25,11 +25,11 @@ framework also has a documentation home in this repository.
 | [`@xessa/compiler`](docs/xessa/README.md) | Pure-TypeScript `.cssx` compiler: CSS, JS class map, optional `.d.ts` and source maps | 0.1.7* | `bun add -d @xessa/compiler` (programmatic API) |
 | [`@xessa/cli`](docs/xessa/README.md) | `xessa build`, `check`, `watch`, `clean` and `format` | 0.1.7* | `bun add -d @xessa/cli`; run with `bunx xessa` |
 | [`yvee`](docs/yvee/README.md) | Client UI: reactive `State`, TSX renderer, `@route` pages, guards, SSR and static export | 0.1.7 | `bun add yvee` |
-| [`rossa`](docs/rossa/README.md) | Bun HTTP server: `@route` controllers, guards, SSE, WebSockets, auth, SQL and MCP | 0.1.6 | `bun add rossa` |
-| [`@xyrah/oven`](packages/oven/README.md) | Bundler over `Bun.build` (`Oven`, `Roll`, `Cmd`) | 0.0.3 | `bun add -d @xyrah/oven` |
+| [`rossa`](docs/rossa/README.md) | Bun HTTP server: `@route` controllers, guards, SSE, WebSockets, auth, SQL and MCP | 0.1.7 | `bun add rossa` |
+| [`@xyrah/oven`](packages/oven/README.md) | Bundler over `Bun.build` (`Oven`, `Roll`, `Cmd`) | 0.0.4 | `bun add -d @xyrah/oven` |
 | `@xyrah/u` | Small shared helpers, mainly `log` | 0.0.1 | Optional; usually a local `link:` dependency |
 
-Versions are from the linked package metadata (2026-11-29). *Xessa 0.1.7 is
+Versions are from the linked package metadata (2026-11-30). *Xessa 0.1.7 is
 prepared in the local source checkout and is not published; 0.1.5 is the latest
 published version of both packages. The Xessa repository root is private at
 0.1.1. See the [Xessa docs](docs/xessa/README.md) for install commands and the
