@@ -35,7 +35,7 @@ await oven.build();
 | `files` | `["index.ts"]` | Entrypoint paths relative to `dir`. |
 | `dir` | `"./src"` | Source directory. |
 | `out` | `"./dist"` or `"./client"` | Build output directory. |
-| `target` | `"bun"` | Bun or browser build target. |
+| `target` | `"bun"` | Bun, browser, or Node.js build target. |
 | `split` | `false` | Enable code splitting when `true`; with one entrypoint, `false` produces one JS bundle. |
 | `minify` | all enabled | Override `identifiers`, `whitespace`, or `syntax`. |
 | `external` | `[]` | Package/module names to leave external. |
@@ -48,6 +48,24 @@ await oven.build();
 | `successFN` | none | Async callback called after a successful Bun build. |
 | `jsx` | none | JSX transform options forwarded to `Bun.build()`; unset keys keep Bun's defaults, which read the project's `tsconfig.json`. |
 | `tsconfig` | none | Custom `tsconfig.json` path (or directory containing one) used by the build. |
+| `css` | `"file"` | Use `"bundle"` to emit bundled CSS for CSS imports, or `"file"` to handle CSS as an asset. |
+| `build` | `{}` | Additional `Bun.build()` options not listed above. Oven's top-level options take precedence; `entrypoints` and `outdir` remain controlled by `files` and `out`. |
+
+For example, pass Bun options that Oven does not have dedicated top-level options for:
+
+```ts
+const oven = new Oven({
+  files: ["app.tsx"],
+  css: "bundle",
+  build: {
+    format: "esm",
+    sourcemap: "external",
+    publicPath: "/assets/",
+  },
+});
+```
+
+`build.loader` can customize loaders for other extensions. Oven selects the `.css` loader from the `css` option.
 
 You can also set the success callback after construction:
 

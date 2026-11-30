@@ -1,6 +1,6 @@
 {
   "name": "@xyrah/oven",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Bun based bundler utility: bundle JS with Bun.build, declaration files with Rollup, and run commands.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

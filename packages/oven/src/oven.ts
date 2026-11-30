@@ -34,9 +34,27 @@ type _jsx = {
   development?: boolean;
 };
 
+/** Bun.build options not already represented by Oven's top-level options. */
+type _build = Omit<
+  Parameters<typeof Bun.build>[0],
+  | "entrypoints"
+  | "outdir"
+  | "target"
+  | "splitting"
+  | "minify"
+  | "define"
+  | "packages"
+  | "external"
+  | "drop"
+  | "plugins"
+  | "naming"
+  | "jsx"
+  | "tsconfig"
+>;
+
 type ovenOptions = {
   files?: string[];
-  target?: "browser" | "bun";
+  target?: "browser" | "bun" | "node";
   define?: Record<string, any>;
   hashAsset?: boolean;
   external?: string[];
@@ -53,6 +71,10 @@ type ovenOptions = {
   jsx?: _jsx;
   /** Custom `tsconfig.json` path (or directory containing one) used by the build. */
   tsconfig?: string;
+  /** CSS handling for CSS imports: emit a bundled stylesheet or treat CSS as an asset file. */
+  css?: "bundle" | "file";
+  /** Additional `Bun.build()` options not covered by Oven's top-level options. */
+  build?: _build;
 };
 
 export async function watch(
@@ -104,10 +126,12 @@ export class Oven {
   plugins: BunPlugin[];
   exclude: string[] = [];
   clearAll: boolean = false;
-  target: string;
+  target: "browser" | "bun" | "node";
   define: Record<string, any> = {};
   jsx?: _jsx | undefined;
   tsconfig?: string | undefined;
+  css: "bundle" | "file";
+  buildOptions: _build;
   private clearing?: boolean = false;
   protected successFN?: (() => Promise<void>) | undefined;
   constructor({
@@ -129,6 +153,8 @@ export class Oven {
     successFN,
     jsx,
     tsconfig,
+    css = "file",
+    build: buildOptions = {},
   }: ovenOptions = {}) {
     //
     this.target = target;
@@ -136,6 +162,8 @@ export class Oven {
     this.packages = packages;
     this.jsx = jsx;
     this.tsconfig = tsconfig;
+    this.css = css;
+    this.buildOptions = buildOptions;
 
     this.out =
       (out ? out : target === "browser" ? "./client" : "./dist") + base;
@@ -168,13 +196,14 @@ export class Oven {
     if (this.files.length) {
       try {
         const Build = await Bun.build({
+          ...this.buildOptions,
           ...(this.jsx === undefined ? {} : { jsx: this.jsx }),
           ...(this.tsconfig === undefined ? {} : { tsconfig: this.tsconfig }),
           entrypoints: this.files,
           outdir: this.out,
           splitting: this.split,
           minify: this.minify,
-          target: (this.target as "browser") ?? "browser",
+          target: this.target,
           naming: {
             chunk: "[dir]/[name]-[hash].[ext]",
             entry: "[dir]/[name].[ext]",
@@ -184,7 +213,8 @@ export class Oven {
             ...ProcessDefine(this.define),
           },
           loader: {
-            ".css": "file",
+            ...this.buildOptions.loader,
+            ".css": this.css === "bundle" ? "css" : "file",
           },
           packages: this.packages,
           external: this.external,

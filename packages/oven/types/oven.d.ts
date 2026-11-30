@@ -25,9 +25,11 @@ type _jsx = {
     /** Emit the development runtime (`jsxDEV`) instead of the production one. */
     development?: boolean;
 };
+/** Bun.build options not already represented by Oven's top-level options. */
+type _build = Omit<Parameters<typeof Bun.build>[0], "entrypoints" | "outdir" | "target" | "splitting" | "minify" | "define" | "packages" | "external" | "drop" | "plugins" | "naming" | "jsx" | "tsconfig">;
 type ovenOptions = {
     files?: string[];
-    target?: "browser" | "bun";
+    target?: "browser" | "bun" | "node";
     define?: Record<string, any>;
     hashAsset?: boolean;
     external?: string[];
@@ -44,6 +46,10 @@ type ovenOptions = {
     jsx?: _jsx;
     /** Custom `tsconfig.json` path (or directory containing one) used by the build. */
     tsconfig?: string;
+    /** CSS handling for CSS imports: emit a bundled stylesheet or treat CSS as an asset file. */
+    css?: "bundle" | "file";
+    /** Additional `Bun.build()` options not covered by Oven's top-level options. */
+    build?: _build;
 };
 export declare function watch(dir: string, callback: (filename: string) => void | Promise<void>, condition?: (filename: string) => boolean): Promise<import("fs").FSWatcher>;
 export declare class Oven {
@@ -59,13 +65,15 @@ export declare class Oven {
     plugins: BunPlugin[];
     exclude: string[];
     clearAll: boolean;
-    target: string;
+    target: "browser" | "bun" | "node";
     define: Record<string, any>;
     jsx?: _jsx | undefined;
     tsconfig?: string | undefined;
+    css: "bundle" | "file";
+    buildOptions: _build;
     private clearing?;
     protected successFN?: (() => Promise<void>) | undefined;
-    constructor({ files, target, dir, out, split, base, define, external, packages, drop, plugins, hashAsset, minify, successFN, jsx, tsconfig, }?: ovenOptions);
+    constructor({ files, target, dir, out, split, base, define, external, packages, drop, plugins, hashAsset, minify, successFN, jsx, tsconfig, css, build: buildOptions, }?: ovenOptions);
     set onsuccess(fn: () => Promise<void>);
     build(status?: watchStatus): Promise<this>;
     watch(condition?: (filename: string) => boolean): Promise<import("fs").FSWatcher>;

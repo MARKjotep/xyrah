@@ -35,6 +35,24 @@ await oven.build();
 
 `files` are entrypoints relative to `dir` (default `["index.ts"]`). The default output directory is `./dist` for `target: "bun"` and `./client` for `target: "browser"`. Set `split: true` to let Bun emit shared chunks; with one entrypoint and `split: false` you get a single bundle. A success callback can be set with the `successFN` option or the `onsuccess` setter.
 
+CSS imports use the file loader by default, preserving Oven's existing behavior. Choose `css: "bundle"` to let Bun bundle imported CSS into a stylesheet associated with the JavaScript entry:
+
+```ts
+new Oven({ files: ["app.tsx"], css: "bundle" });
+```
+
+Additional `Bun.build()` settings are available through `build`, excluding options already provided by Oven (`entrypoints`, `outdir`, `target`, `splitting`, `minify`, `define`, `packages`, `external`, `drop`, `plugins`, `naming`, `jsx`, and `tsconfig`). For example:
+
+```ts
+new Oven({
+  files: ["app.tsx"],
+  css: "bundle",
+  build: { format: "esm", sourcemap: "external", publicPath: "/assets/" },
+});
+```
+
+Oven still controls the options listed above. The `build` object is spread first, and Oven's corresponding settings take precedence. Loader overrides in `build.loader` apply to other extensions; Oven sets `.css` from the `css` option.
+
 ### JSX
 
 By default JSX follows Bun's defaults, which read your project's `tsconfig.json`. Point `jsx` and `jsxImportSource` at your runtime of choice — for example [`yvee`](https://www.npmjs.com/package/yvee):
