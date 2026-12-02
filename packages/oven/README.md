@@ -8,7 +8,7 @@ Bun × Rollup package builder — a small toolkit for building packages with [Bu
 
 ## Requirements
 
-- [Bun](https://bun.sh/) **≥ 1.3** — the implementation uses `Bun.build()` (including its `jsx` and `tsconfig` options) and `Bun.spawn()`.
+- [Bun](https://bun.sh/) **≥ 1.3** — the implementation uses `Bun.build()` (including its `jsx`, `tsconfig` and `sourcemap` options) and `Bun.spawn()`.
 - TypeScript available as `tsc` if you use `Roll.tsc()`.
 
 ## Install
@@ -41,17 +41,30 @@ CSS imports use the file loader by default, preserving Oven's existing behavior.
 new Oven({ files: ["app.tsx"], css: "bundle" });
 ```
 
-Additional `Bun.build()` settings are available through `build`, excluding options already provided by Oven (`entrypoints`, `outdir`, `target`, `splitting`, `minify`, `define`, `packages`, `external`, `drop`, `plugins`, `naming`, `jsx`, and `tsconfig`). For example:
+Additional `Bun.build()` settings are available through `build`, excluding options already provided by Oven (`entrypoints`, `outdir`, `target`, `splitting`, `minify`, `define`, `packages`, `external`, `drop`, `plugins`, `naming`, `jsx`, `sourcemap`, and `tsconfig`). For example:
 
 ```ts
 new Oven({
   files: ["app.tsx"],
   css: "bundle",
-  build: { format: "esm", sourcemap: "external", publicPath: "/assets/" },
+  build: { format: "esm", publicPath: "/assets/" },
 });
 ```
 
 Oven still controls the options listed above. The `build` object is spread first, and Oven's corresponding settings take precedence. Loader overrides in `build.loader` apply to other extensions; Oven sets `.css` from the `css` option.
+
+### Source maps
+
+Pass `sourcemap` to forward Bun's source-map mode. Omit it to keep Bun's default (no map). The accepted values are `true`, `false`, `"none"`, `"linked"`, `"external"` and `"inline"`:
+
+```ts
+new Oven({
+  files: ["app.tsx"],
+  sourcemap: "external",
+});
+```
+
+`"external"` emits a `.map` file without a `sourceMappingURL` comment, `"linked"` emits the map and adds the comment, and `"inline"` embeds the map in the JavaScript output. Choose a mode that matches how the package is distributed; publishing map data is the caller's decision.
 
 ### JSX
 

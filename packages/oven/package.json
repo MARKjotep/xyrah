@@ -1,6 +1,6 @@
 {
   "name": "@xyrah/oven",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Bun based bundler utility: bundle JS with Bun.build, declaration files with Rollup, and run commands.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -20,6 +20,7 @@
     "ts": "cp ../../misc/tsconfig.json ./;",
     "init": "bun run dirs && bun run ts;",
     "build": "bun run builder.ts",
+    "test": "bun test test",
     "prepublishOnly": "bun run builder.ts"
   },
   "keywords": [

@@ -34,6 +34,15 @@ type _jsx = {
   development?: boolean;
 };
 
+/**
+ * Source-map mode forwarded to `Bun.build`.
+ *
+ * Prefer `"external"` for build pipelines that must not reference maps from the
+ * emitted JavaScript; `"linked"` and `"inline"` add a `sourceMappingURL`
+ * comment, and `"inline"` embeds the whole map in the JavaScript bundle.
+ */
+type _sourcemap = "none" | "linked" | "inline" | "external" | boolean;
+
 /** Bun.build options not already represented by Oven's top-level options. */
 type _build = Omit<
   Parameters<typeof Bun.build>[0],
@@ -49,6 +58,7 @@ type _build = Omit<
   | "plugins"
   | "naming"
   | "jsx"
+  | "sourcemap"
   | "tsconfig"
 >;
 
@@ -69,6 +79,8 @@ type ovenOptions = {
   successFN?: () => Promise<void>;
   /** JSX transform options forwarded to `Bun.build`; unset keys keep Bun's defaults. */
   jsx?: _jsx;
+  /** Source-map mode forwarded to `Bun.build`; omit to keep Bun's default (no map). */
+  sourcemap?: _sourcemap;
   /** Custom `tsconfig.json` path (or directory containing one) used by the build. */
   tsconfig?: string;
   /** CSS handling for CSS imports: emit a bundled stylesheet or treat CSS as an asset file. */
@@ -129,6 +141,7 @@ export class Oven {
   target: "browser" | "bun" | "node";
   define: Record<string, any> = {};
   jsx?: _jsx | undefined;
+  sourcemap?: _sourcemap | undefined;
   tsconfig?: string | undefined;
   css: "bundle" | "file";
   buildOptions: _build;
@@ -152,6 +165,7 @@ export class Oven {
     minify = {},
     successFN,
     jsx,
+    sourcemap,
     tsconfig,
     css = "file",
     build: buildOptions = {},
@@ -161,6 +175,7 @@ export class Oven {
     this.dir = dir + base;
     this.packages = packages;
     this.jsx = jsx;
+    this.sourcemap = sourcemap;
     this.tsconfig = tsconfig;
     this.css = css;
     this.buildOptions = buildOptions;
@@ -198,6 +213,9 @@ export class Oven {
         const Build = await Bun.build({
           ...this.buildOptions,
           ...(this.jsx === undefined ? {} : { jsx: this.jsx }),
+          ...(this.sourcemap === undefined
+            ? {}
+            : { sourcemap: this.sourcemap }),
           ...(this.tsconfig === undefined ? {} : { tsconfig: this.tsconfig }),
           entrypoints: this.files,
           outdir: this.out,

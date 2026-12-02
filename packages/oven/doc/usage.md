@@ -47,6 +47,7 @@ await oven.build();
 | `base` | `""` | Suffix appended to source and output directory strings. |
 | `successFN` | none | Async callback called after a successful Bun build. |
 | `jsx` | none | JSX transform options forwarded to `Bun.build()`; unset keys keep Bun's defaults, which read the project's `tsconfig.json`. |
+| `sourcemap` | none | Source-map mode forwarded to `Bun.build()`: `true`, `false`, `"none"`, `"linked"`, `"external"` or `"inline"`. Omitted keeps Bun's default (no map). |
 | `tsconfig` | none | Custom `tsconfig.json` path (or directory containing one) used by the build. |
 | `css` | `"file"` | Use `"bundle"` to emit bundled CSS for CSS imports, or `"file"` to handle CSS as an asset. |
 | `build` | `{}` | Additional `Bun.build()` options not listed above. Oven's top-level options take precedence; `entrypoints` and `outdir` remain controlled by `files` and `out`. |
@@ -59,13 +60,23 @@ const oven = new Oven({
   css: "bundle",
   build: {
     format: "esm",
-    sourcemap: "external",
     publicPath: "/assets/",
   },
 });
 ```
 
 `build.loader` can customize loaders for other extensions. Oven selects the `.css` loader from the `css` option.
+
+### Source maps
+
+Pass `sourcemap` to forward Bun's source-map mode. The accepted values are `true`, `false`, `"none"`, `"linked"`, `"external"` and `"inline"`. With `"linked"` Bun writes a `.map` file and appends a `sourceMappingURL` comment; `"external"` writes the `.map` file without the comment; `"inline"` embeds the map in the JavaScript output. `"none"`, `false` and an omitted option produce no map.
+
+```ts
+const oven = new Oven({
+  files: ["app.tsx"],
+  sourcemap: "external",
+});
+```
 
 You can also set the success callback after construction:
 
