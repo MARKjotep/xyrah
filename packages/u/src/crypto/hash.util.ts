@@ -1,19 +1,23 @@
 /**
- * Asynchronously generates a SHA-256 hex digest using standard Web Crypto API.
+ * Asynchronously generates a lowercase SHA-256 hex digest using the Web Crypto
+ * API. Empty strings are hashed normally (the SHA-256 of `""`), which makes the
+ * function suitable for integrity checks.
+ *
  * @example await toSha256("hello world")
  */
 export const toSha256 = async (str: string): Promise<string> => {
-  if (!str) return "";
   const msgBuffer = new TextEncoder().encode(str);
   const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
 };
 
 /**
- * Fast, non-cryptographic hash generator (32-bit integer returned as hex).
- * Ideal for quick lookup keys or component keys.
- * @example fastHash("user_12345") // "7f3e8a12"
+ * Fast, non-cryptographic 32-bit hash returned as a lowercase hex string
+ * (djb2-xor variant). Use it for cache keys, not for security.
+ *
+ * @example fastHash("user_12345") // deterministic hex string
  */
 export const fastHash = (str: string): string => {
   let hash = 5381;

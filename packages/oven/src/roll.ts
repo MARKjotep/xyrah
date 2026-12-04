@@ -6,10 +6,12 @@ import type {
   InputOption,
 } from "rollup";
 import { rollup } from "rollup";
+import type { RollupOutput } from "rollup";
 import { dts } from "rollup-plugin-dts";
 import { logDate } from "./@";
 import path from "node:path";
 import { Cmd } from "./cmd";
+import { rm } from "node:fs/promises";
 
 type MakeRequired<T, K extends keyof T> = Required<Pick<T, K>> & Omit<T, K>;
 
@@ -100,19 +102,29 @@ export class Roll {
     return this;
   }
 
-  async tsc(tspath: tscOptions = {}) {
+  async tscResult(tspath: tscOptions = {}) {
     const { clear, path: tpath } = tspath;
 
-    if (clear) await Cmd(`rm -r ${this.dir}`);
+    if (clear) await rm(this.dir, { recursive: true, force: true });
 
-    await Cmd(`tsc` + (tpath ? ` -p ${tpath}` : ""));
+    return Cmd(["tsc", ...(tpath ? ["-p", tpath] : [])]);
   }
-  async output(out: OutputOptions) {
+
+  async tsc(tspath: tscOptions = {}) {
+    const { clear, path: tpath } = tspath;
+    if (clear) await rm(this.dir, { recursive: true, force: true });
+    await Cmd(`tsc${tpath ? ` -p ${tpath}` : ""}`);
+  }
+
+  private async writeOutput(out: OutputOptions): Promise<RollupOutput> {
     out.file &&= path.resolve(this.out, out.file);
     out.format ??= "es";
 
+    let rp: Awaited<ReturnType<typeof rollup>> | undefined;
+    let output: RollupOutput | undefined;
+    let failure: unknown;
     try {
-      const rp = await rollup({
+      rp = await rollup({
         input: this.input,
         ...this.options,
         onwarn: (warning, defaultHandler) => {
@@ -129,9 +141,30 @@ export class Roll {
           dts(this.tsconfig ? { tsconfig: this.tsconfig } : {}),
         ],
       });
-      await rp.write(out);
-      await rp.close();
-      this.log && logDate("rollup");
+      output = await rp.write(out);
+    } catch (error) {
+      failure = error;
+    }
+
+    if (rp) {
+      try {
+        await rp.close();
+      } catch (error) {
+        if (failure === undefined) failure = error;
+      }
+    }
+    if (failure !== undefined) throw failure;
+    this.log && logDate("rollup");
+    return output!;
+  }
+
+  async outputResult(out: OutputOptions): Promise<RollupOutput> {
+    return this.writeOutput(out);
+  }
+
+  async output(out: OutputOptions): Promise<void> {
+    try {
+      await this.writeOutput(out);
     } catch (error) {
       console.error("Build failed:", error);
     }

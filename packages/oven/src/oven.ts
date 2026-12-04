@@ -10,7 +10,15 @@ type _minify = {
   identifiers?: boolean;
   whitespace?: boolean;
   syntax?: boolean;
+  keepNames?: boolean;
 };
+
+type NativeBuildOptions = Parameters<typeof Bun.build>[0];
+type NativeBuildResult = Awaited<ReturnType<typeof Bun.build>>;
+type NativeNaming = NativeBuildOptions["naming"];
+type BuildObserver =
+  | { filename: string; result: NativeBuildResult }
+  | { filename: string; error: unknown };
 
 /**
  * JSX transform options forwarded to `Bun.build`.
@@ -45,7 +53,7 @@ type _sourcemap = "none" | "linked" | "inline" | "external" | boolean;
 
 /** Bun.build options not already represented by Oven's top-level options. */
 type _build = Omit<
-  Parameters<typeof Bun.build>[0],
+  NativeBuildOptions,
   | "entrypoints"
   | "outdir"
   | "target"
@@ -74,7 +82,7 @@ type ovenOptions = {
   out?: string;
   dir?: string;
   base?: string;
-  minify?: _minify;
+  minify?: _minify | boolean;
   split?: boolean;
   successFN?: () => Promise<void>;
   /** JSX transform options forwarded to `Bun.build`; unset keys keep Bun's defaults. */
@@ -85,6 +93,8 @@ type ovenOptions = {
   tsconfig?: string;
   /** CSS handling for CSS imports: emit a bundled stylesheet or treat CSS as an asset file. */
   css?: "bundle" | "file";
+  /** Bun naming string or partial template object. Unset fields keep Oven defaults. */
+  naming?: NativeNaming;
   /** Additional `Bun.build()` options not covered by Oven's top-level options. */
   build?: _build;
 };
@@ -107,18 +117,20 @@ export async function watch(
       lastRun = now;
 
       try {
-        await callback(filename);
+        await callback(String(filename));
       } catch (e) {
         console.error(e);
       }
     },
   );
 
-  process.on("SIGINT", () => {
+  const onSigint = () => {
     console.log("\nwatcher closed...");
     watcher.close();
     process.exit(0);
-  });
+  };
+  process.on("SIGINT", onSigint);
+  watcher.once("close", () => process.removeListener("SIGINT", onSigint));
 
   return watcher;
 }
@@ -129,7 +141,7 @@ export class Oven {
   dir: string;
   out: string;
   split: boolean;
-  minify: _minify;
+  minify: Exclude<NativeBuildOptions["minify"], undefined>;
   hashAsset: boolean;
   drop: any;
   files: string[];
@@ -144,6 +156,7 @@ export class Oven {
   sourcemap?: _sourcemap | undefined;
   tsconfig?: string | undefined;
   css: "bundle" | "file";
+  naming?: NativeNaming;
   buildOptions: _build;
   private clearing?: boolean = false;
   protected successFN?: (() => Promise<void>) | undefined;
@@ -168,6 +181,7 @@ export class Oven {
     sourcemap,
     tsconfig,
     css = "file",
+    naming,
     build: buildOptions = {},
   }: ovenOptions = {}) {
     //
@@ -178,6 +192,7 @@ export class Oven {
     this.sourcemap = sourcemap;
     this.tsconfig = tsconfig;
     this.css = css;
+    this.naming = naming;
     this.buildOptions = buildOptions;
 
     this.out =
@@ -191,7 +206,9 @@ export class Oven {
     // ---  ---------------------------------------------------------------
 
     this.hashAsset = hashAsset === undefined ? false : hashAsset;
-    this.minify = { identifiers: true, whitespace: true, syntax: true };
+    this.minify = typeof minify === "boolean"
+      ? minify
+      : { identifiers: true, whitespace: true, syntax: true, ...minify };
 
     // ---  ---------------------------------------------------------------
     this.external = external;
@@ -199,85 +216,114 @@ export class Oven {
     this.plugins = plugins;
 
     this.successFN = successFN;
-    Object.assign(this.minify, minify);
     Object.assign(this.define, define);
   }
   set onsuccess(fn: () => Promise<void>) {
     this.successFN = fn;
   }
+
+  private buildConfig(): NativeBuildOptions {
+    const buildOptions = { ...this.buildOptions } as NativeBuildOptions;
+    delete buildOptions.jsx;
+    delete buildOptions.sourcemap;
+    delete buildOptions.tsconfig;
+    const defaultAsset = `[dir]/[name]${this.hashAsset ? "-[hash]" : ""}.[ext]`;
+    const defaultNaming = {
+      entry: "[dir]/[name].[ext]",
+      chunk: "[dir]/[name]-[hash].[ext]",
+      asset: defaultAsset,
+    };
+    const naming = typeof this.naming === "string"
+      ? { ...defaultNaming, entry: this.naming }
+      : { ...defaultNaming, ...this.naming };
+
+    return {
+      ...buildOptions,
+      ...(this.jsx === undefined ? {} : { jsx: this.jsx }),
+      ...(this.sourcemap === undefined ? {} : { sourcemap: this.sourcemap }),
+      ...(this.tsconfig === undefined ? {} : { tsconfig: this.tsconfig }),
+      entrypoints: this.files,
+      outdir: this.out,
+      splitting: this.split,
+      minify: this.minify,
+      target: this.target,
+      naming,
+      define: { ...ProcessDefine(this.define) },
+      loader: {
+        ...this.buildOptions.loader,
+        ".css": this.css === "bundle" ? "css" : "file",
+      },
+      packages: this.packages,
+      external: this.external,
+      drop: this.drop,
+      plugins: this.plugins,
+    };
+  }
+
+  /** Build and return Bun's complete output, including diagnostics and metadata. */
+  async buildResult(
+    onSuccess?: (result: NativeBuildResult) => void | Promise<void>,
+  ): Promise<NativeBuildResult> {
+    return Bun.build({
+      ...this.buildConfig(),
+      throw: this.buildOptions.throw ?? false,
+    }).then(async (result) => {
+      if (result.success) {
+        await this.successFN?.();
+        await onSuccess?.(result);
+      }
+      return result;
+    });
+  }
+
   async build(status: watchStatus = { building: false }) {
-    const asset = `[dir]/[name]${this.hashAsset ? "-[hash]" : ""}.[ext]`;
-
-    if (this.files.length) {
-      try {
-        const Build = await Bun.build({
-          ...this.buildOptions,
-          ...(this.jsx === undefined ? {} : { jsx: this.jsx }),
-          ...(this.sourcemap === undefined
-            ? {}
-            : { sourcemap: this.sourcemap }),
-          ...(this.tsconfig === undefined ? {} : { tsconfig: this.tsconfig }),
-          entrypoints: this.files,
-          outdir: this.out,
-          splitting: this.split,
-          minify: this.minify,
-          target: this.target,
-          naming: {
-            chunk: "[dir]/[name]-[hash].[ext]",
-            entry: "[dir]/[name].[ext]",
-            asset,
-          },
-          define: {
-            ...ProcessDefine(this.define),
-          },
-          loader: {
-            ...this.buildOptions.loader,
-            ".css": this.css === "bundle" ? "css" : "file",
-          },
-          packages: this.packages,
-          external: this.external,
-          drop: this.drop,
-          plugins: this.plugins,
-        });
-
-        if (Build.success) {
-          // run fn here
-
-          try {
+    try {
+      if (this.files.length) {
+        try {
+          const result = await Bun.build(this.buildConfig());
+          if (result.success) {
             await this.successFN?.();
             logDate("builder");
-            //
-            status.building = false;
-          } catch (e) {
-            console.log(e);
-          }
-        } else {
-          console.log(Build.logs);
+          } else console.log(result.logs);
+        } catch (e) {
+          console.log(e);
         }
-      } catch (e) {
-        status.building = false;
-        console.log(e);
       }
+    } finally {
+      status.building = false;
     }
 
     return this;
   }
-  async watch(condition: (filename: string) => boolean = () => true) {
+  async watch(
+    condition: (filename: string) => boolean = () => true,
+    onRebuild?: (observation: BuildObserver) => void | Promise<void>,
+  ) {
     let status: watchStatus = {
       building: false,
     };
 
     return watch(
       this.dir,
-      async () => {
+      async (filename) => {
         if (status.building) return;
         status.building = true;
-        this.clearing && (await this.clear());
+        let observation: BuildObserver;
         try {
-          await this.build(status);
+          if (this.clearing) await this.clear();
+          const result = await this.buildResult();
+          if (!result.success) console.log(result.logs);
+          observation = { filename, result };
         } catch (e) {
-          status.building = false;
           console.error(e);
+          observation = { filename, error: e };
+        }
+        try {
+          await onRebuild?.(observation);
+        } catch (observerError) {
+          console.error(observerError);
+        } finally {
+          status.building = false;
         }
       },
       condition,
@@ -291,7 +337,13 @@ export class Oven {
     this.clearing = true;
 
     const recurse = async (_PATH: string) => {
-      const entries = await readdir(_PATH);
+      let entries: string[];
+      try {
+        entries = await readdir(_PATH);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+        throw error;
+      }
 
       for (const ff of entries) {
         if (

@@ -1,4 +1,5 @@
 import type { RollupOptions, OutputOptions, InputPluginOption, Plugin, InputOption } from "rollup";
+import type { RollupOutput } from "rollup";
 type MakeRequired<T, K extends keyof T> = Required<Pick<T, K>> & Omit<T, K>;
 type xtraRoll = {
     log?: boolean;
@@ -28,7 +29,10 @@ export declare class Roll {
     options: Omit<RollupOptions, "output">;
     constructor(options: MakeRequired<Omit<RollupOptions, "output">, "input"> & xtraRoll);
     paths(paths?: Record<string, string>): this;
+    tscResult(tspath?: tscOptions): Promise<import("./cmd").CmdResult>;
     tsc(tspath?: tscOptions): Promise<void>;
+    private writeOutput;
+    outputResult(out: OutputOptions): Promise<RollupOutput>;
     output(out: OutputOptions): Promise<void>;
 }
 type tscOptions = {

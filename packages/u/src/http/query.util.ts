@@ -1,6 +1,8 @@
 /**
  * Converts an object into a URL-encoded query string.
- * Omits undefined, null, or empty values, and handles arrays appropriately.
+ *
+ * `undefined`, `null` and empty-string values are omitted; arrays become
+ * repeated keys (`tags=a&tags=b`).
  *
  * @example buildQueryString({ search: "test", tags: ["a", "b"], page: 1 })
  * // "search=test&tags=a&tags=b&page=1"
@@ -10,26 +12,26 @@ export const buildQueryString = (params: Record<string, any>): string => {
 
   const searchParams = new URLSearchParams();
 
-  Object.entries(params).forEach(([key, value]) => {
-    if (value === undefined || value === null || value === "") return;
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
 
     if (Array.isArray(value)) {
-      value.forEach((val) => {
-        if (val !== undefined && val !== null && val !== "") {
-          searchParams.append(key, String(val));
+      for (const item of value) {
+        if (item !== undefined && item !== null && item !== "") {
+          searchParams.append(key, String(item));
         }
-      });
+      }
     } else {
       searchParams.set(key, String(value));
     }
-  });
+  }
 
   return searchParams.toString();
 };
 
 /**
- * Parses a query string or full URL into a key-value object representation.
- * Automatically casts array keys and converts repeated parameters to arrays.
+ * Parses a query string, a leading `?query`, or a full URL into an object.
+ * Repeated parameters become arrays.
  *
  * @example parseQueryString("?page=1&status=active&tag=js&tag=ts")
  * // { page: "1", status: "active", tag: ["js", "ts"] }
@@ -39,9 +41,12 @@ export const parseQueryString = (
 ): Record<string, string | string[]> => {
   if (!queryString) return {};
 
-  const query = queryString.includes("?")
-    ? (queryString.split("?")[1] ?? "")
-    : queryString;
+  let query = queryString.trim();
+  const questionMark = query.indexOf("?");
+  if (questionMark !== -1) query = query.slice(questionMark + 1);
+
+  const hash = query.indexOf("#");
+  if (hash !== -1) query = query.slice(0, hash);
 
   const searchParams = new URLSearchParams(query);
   const result: Record<string, string | string[]> = {};

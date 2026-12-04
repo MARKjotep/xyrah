@@ -4,7 +4,7 @@
 
 > **Renamed:** XYRAH was formerly known as ohmyqt; packages formerly under the `@ohmyqt` scope publish as `@xyrah`.
 
-> **Part of the [XYRAH suite documentation](../README.md).** Linked package metadata was refreshed on 2026-12-02: `yvee` 0.1.7, `rossa` 0.1.7, and `@xyrah/oven` 0.0.5. Rossa's 0.1.7 MCP and SQLite updates are reflected below; its detailed HTTP and file-transport probes remain pinned to the versions shown in those sections. Xessa's metadata and language docs were refreshed on 2026-11-29 for the linked local `@xessa/cli`/`@xessa/compiler` 0.1.7 checkout; 0.1.7 is release-prep and not yet published (0.1.5 is the latest published version). Re-probe after package upgrades. Per-framework entry points: [Xessa](xessa/README.md) · [Yvee](yvee/README.md) · [Rossa](rossa/README.md).
+> **Part of the [XYRAH suite documentation](../README.md).** Package metadata was refreshed on 2026-12-04: `yvee` 0.1.7, `rossa` 0.1.7, and `@xyrah/oven` 0.0.6 (release-prep; not yet published). Rossa's 0.1.7 MCP and SQLite updates are reflected below; its detailed HTTP and file-transport probes remain pinned to the versions shown in those sections. Xessa's metadata and language docs were refreshed on 2026-11-29 for the linked local `@xessa/cli`/`@xessa/compiler` 0.1.7 checkout; 0.1.7 is release-prep and not yet published (0.1.5 is the latest published version). Re-probe after package upgrades. Per-framework entry points: [Xessa](xessa/README.md) · [Yvee](yvee/README.md) · [Rossa](rossa/README.md).
 
 Last stack behavior probe: 2026-11-27 · Bun 1.4.5 (macOS). Xessa metadata/docs refreshed: 2026-11-29.
 
@@ -35,14 +35,14 @@ Rules of thumb:
 | `@xessa/compiler` | Pure-TS compiler: CSS + JS class map (+ optional `.d.ts`)            | 0.1.7     | local link     |
 | `yvee`            | Client UI: reactive `State`, TSX, `@route` Pages, SSR + static export | 0.1.7     | ^0.1.7         |
 | `rossa`           | Bun HTTP server: `@route` controllers, guards, SSE, WS, MCP           | 0.1.7     | local link     |
-| `@xyrah/oven`      | Bundler over `Bun.build` (`Oven`, `Roll`, `Cmd`)                      | 0.0.5     | ^0.0.5         |
-| `@xyrah/u`         | Small helpers, mainly `log`                                           | 0.0.1     | link (local)   |
+| `@xyrah/oven`      | Bundler over `Bun.build` (`Oven`, `Roll`, `Cmd`)                      | 0.0.6     | ^0.0.6         |
+| [`@xyrah/u`](../packages/u/README.md) | Small helpers: async, crypto, dates, formatters, guards, HTTP, log, math, objects, transformers | 0.0.2 | link (local) |
 
 - Versions checked against `node_modules/*/package.json` and the lockfile. Xessa is linked from the
   sibling `../xessa` checkout; its 0.1.7 packages are prepared but unpublished. Rossa is linked
   from the sibling `../rossa` checkout at 0.1.7. `@xyrah/u` is also a local `link:` package;
   `@xyrah/oven` is versioned.
-- Bun at last verification: **1.4.5**. Typing is not part of the build: Bun runs TypeScript directly. Without `@types/bun`, `Bun.*` globals and decorators need local stubs for `tsc`.
+- Bun at last verification: **1.4.5**. Oven requires Bun **1.4.0+**. Typing is not part of the build: Bun runs TypeScript directly. Without `@types/bun`, `Bun.*` globals and decorators need local stubs for `tsc`.
 - Xessa is at **v0.1**: `.cssx` is the source extension while the language ID, packages, CLI and `XESSA####` diagnostics keep the Xessa name. The compiler has no runtime dependency and no browser runtime.
 
 ## Getting started

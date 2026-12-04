@@ -11,14 +11,21 @@ export declare const capitalize: (str: string) => string;
  */
 export declare const toTitleCase: (str: string) => string;
 /**
- * Truncates a string to a specified max length and appends an ellipsis.
+ * Truncates a string to a maximum length and appends an ellipsis.
  *
- * @example truncate("This is a long sentence", 10) // "This is a..."
+ * When `maxLength` is not longer than the suffix, the result is the truncated
+ * source (no suffix) so the output never exceeds `maxLength`.
+ *
+ * @example truncate("This is a long sentence", 13) // "This is a..."
  */
 export declare const truncate: (str: string, maxLength: number, suffix?: string) => string;
 /**
- * Formats a raw phone string into a standard international format.
+ * Formats a phone number into a readable international shape.
+ *
+ * Understands Philippine mobile numbers in local (`0917…`) and international
+ * (`+63917…`, `63917…`) form. Other input is returned unchanged.
  *
  * @example formatPhone("09171234567", "+63") // "+63 917 123 4567"
+ * @example formatPhone("+639171234567") // "+63 917 123 4567"
  */
 export declare const formatPhone: (phone: string, countryCode?: string) => string;

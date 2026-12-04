@@ -22,35 +22,47 @@ export const toTitleCase = (str: string): string => {
 };
 
 /**
- * Truncates a string to a specified max length and appends an ellipsis.
+ * Truncates a string to a maximum length and appends an ellipsis.
  *
- * @example truncate("This is a long sentence", 10) // "This is a..."
+ * When `maxLength` is not longer than the suffix, the result is the truncated
+ * source (no suffix) so the output never exceeds `maxLength`.
+ *
+ * @example truncate("This is a long sentence", 13) // "This is a..."
  */
 export const truncate = (
   str: string,
   maxLength: number,
   suffix = "...",
 ): string => {
-  if (!str || str.length <= maxLength) return str;
-  return str.slice(0, Math.max(0, maxLength - suffix.length)) + suffix;
+  if (!str || maxLength <= 0) return "";
+  if (str.length <= maxLength) return str;
+  if (maxLength <= suffix.length) return str.slice(0, maxLength);
+  return str.slice(0, maxLength - suffix.length) + suffix;
 };
 
 /**
- * Formats a raw phone string into a standard international format.
+ * Formats a phone number into a readable international shape.
+ *
+ * Understands Philippine mobile numbers in local (`0917…`) and international
+ * (`+63917…`, `63917…`) form. Other input is returned unchanged.
  *
  * @example formatPhone("09171234567", "+63") // "+63 917 123 4567"
+ * @example formatPhone("+639171234567") // "+63 917 123 4567"
  */
 export const formatPhone = (phone: string, countryCode = "+63"): string => {
   if (!phone) return "";
-  const cleaned = phone.replace(/\D/g, "");
 
-  // Local PH mobile number format (e.g., 09171234567 -> +63 917 123 4567)
-  if (cleaned.length === 11 && cleaned.startsWith("0")) {
-    const p1 = cleaned.slice(1, 4);
-    const p2 = cleaned.slice(4, 7);
-    const p3 = cleaned.slice(7);
-    return `${countryCode} ${p1} ${p2} ${p3}`;
+  const digits = phone.replace(/\D/g, "");
+  let local: string | undefined;
+
+  if (digits.length === 11 && digits.startsWith("0")) {
+    local = digits.slice(1);
+  } else if (digits.length === 12 && digits.startsWith("63")) {
+    local = digits.slice(2);
+  } else if (digits.length === 10) {
+    local = digits;
   }
 
-  return phone;
+  if (!local || local.length !== 10) return phone;
+  return `${countryCode} ${local.slice(0, 3)} ${local.slice(3, 6)} ${local.slice(6)}`;
 };

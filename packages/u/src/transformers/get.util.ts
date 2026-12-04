@@ -1,10 +1,11 @@
 /**
- * Nested & Safe Property Retrieval
+ * Nested & safe property retrieval.
  */
 
 /**
- * Safely extracts a deeply nested property from an object using a dot-notation string or path array.
- * Returns the fallback value if the property path resolves to undefined or null.
+ * Safely extracts a deeply nested **own** property from an object using a dot
+ * path or path array. Returns `fallback` when any segment is missing.
+ *
  * @example getNested(user, "address.city", "N/A") // "Quezon City"
  * @example getNested(user, ["settings", "theme"], "light") // "dark"
  */
@@ -17,14 +18,15 @@ export const getNested = <T = any>(
 
   const keys = Array.isArray(path)
     ? path
-    : path.split(".").filter((k) => k.length > 0);
+    : path.split(".").filter((key) => key.length > 0);
 
   let current = obj;
   for (const key of keys) {
     if (
       current === null ||
       current === undefined ||
-      !(key in Object(current))
+      (typeof current !== "object" && typeof current !== "function") ||
+      !Object.prototype.hasOwnProperty.call(current, key)
     ) {
       return fallback;
     }
@@ -35,8 +37,9 @@ export const getNested = <T = any>(
 };
 
 /**
- * Asserts that a value is non-null and defined before returning it, otherwise throws a specified Error.
- * Useful for runtime boundary assertions (e.g., environment variables, API responses).
+ * Asserts that a value is non-null and defined before returning it, otherwise
+ * throws an `Error` with the given message.
+ *
  * @example getOrThrow(process.env.API_KEY, "Missing API_KEY environment variable")
  */
 export const getOrThrow = <T>(
@@ -50,44 +53,45 @@ export const getOrThrow = <T>(
 };
 
 /**
- * Returns a deduplicated copy of an array.
- * Accepts an optional key accessor or string property key for array of objects.
+ * Returns a deduplicated copy of an array, optionally keyed by a property or
+ * accessor function.
+ *
  * @example getUnique([1, 2, 2, 3]) // [1, 2, 3]
- * @example getUnique(users, "id") // Unique users by id
+ * @example getUnique(users, "id") // unique users by id
  */
 export const getUnique = <T>(
   array: T[],
   key?: keyof T | ((item: T) => any),
 ): T[] => {
   if (!Array.isArray(array)) return [];
-  if (!key) return Array.from(new Set(array));
+  if (key === undefined) return Array.from(new Set(array));
 
-  const seen = new Set();
-  const getKey = typeof key === "function" ? key : (item: T) => item[key];
+  const seen = new Set<unknown>();
+  const getKey =
+    typeof key === "function" ? key : (item: T) => item[key as keyof T];
 
   return array.filter((item) => {
-    const val = getKey(item);
-    if (seen.has(val)) return false;
-    seen.add(val);
+    const value = getKey(item);
+    if (seen.has(value)) return false;
+    seen.add(value);
     return true;
   });
 };
 
 /**
- * Safely retrieves the first element of an array or returns a fallback if empty or undefined.
+ * Returns the first element, or `fallback` for non-arrays and empty arrays.
+ *
  * @example getFirst([10, 20, 30]) // 10
  * @example getFirst([], "empty") // "empty"
  */
-export const getFirst = <T>(
-  array: T[],
-  fallback: T | null = null,
-): T | null => {
+export const getFirst = <T>(array: T[], fallback: T | null = null): T | null => {
   if (!Array.isArray(array) || array.length === 0) return fallback;
   return array[0] ?? fallback;
 };
 
 /**
- * Safely retrieves the last element of an array or returns a fallback if empty or undefined.
+ * Returns the last element, or `fallback` for non-arrays and empty arrays.
+ *
  * @example getLast([10, 20, 30]) // 30
  * @example getLast([], null) // null
  */
@@ -97,7 +101,8 @@ export const getLast = <T>(array: T[], fallback: T | null = null): T | null => {
 };
 
 /**
- * Returns a random element from an array.
+ * Returns a random element from an array using `Math.random`.
+ *
  * @example getRandom([1, 2, 3, 4]) // 3
  */
 export const getRandom = <T>(
@@ -105,12 +110,13 @@ export const getRandom = <T>(
   fallback: T | null = null,
 ): T | null => {
   if (!Array.isArray(array) || array.length === 0) return fallback;
-  const randomIndex = Math.floor(Math.random() * array.length);
-  return array[randomIndex] ?? fallback;
+  const index = Math.floor(Math.random() * array.length);
+  return array[index] ?? fallback;
 };
 
 /**
- * Extracts specific object properties into a new object (pick utility).
+ * Picks specific own properties into a new object.
+ *
  * @example getPick({ a: 1, b: 2, c: 3 }, ["a", "c"]) // { a: 1, c: 3 }
  */
 export const getPick = <T extends Record<string, any>, K extends keyof T>(
@@ -121,7 +127,7 @@ export const getPick = <T extends Record<string, any>, K extends keyof T>(
   if (!obj || typeof obj !== "object") return result;
 
   for (const key of keys) {
-    if (key in obj) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
       result[key] = obj[key];
     }
   }
@@ -129,16 +135,17 @@ export const getPick = <T extends Record<string, any>, K extends keyof T>(
 };
 
 /**
- * Omits specific object properties and returns a new object (omit utility).
+ * Omits specific own properties and returns a new object.
+ *
  * @example getOmit({ a: 1, b: 2, c: 3 }, ["b"]) // { a: 1, c: 3 }
  */
 export const getOmit = <T extends Record<string, any>, K extends keyof T>(
   obj: T,
   keys: K[],
 ): Omit<T, K> => {
-  const result = { ...obj };
-  if (!obj || typeof obj !== "object") return result as Omit<T, K>;
+  if (!obj || typeof obj !== "object") return {} as Omit<T, K>;
 
+  const result = { ...obj };
   for (const key of keys) {
     delete result[key];
   }
@@ -146,36 +153,68 @@ export const getOmit = <T extends Record<string, any>, K extends keyof T>(
 };
 
 /**
- * Parses an HTTP `Range` header string (e.g., "bytes=0-1023") into start, end,
- * and total file size byte offsets for partial content/streaming responses.
+ * Parses a single HTTP `Range` header (e.g. `"bytes=0-1023"`) into an inclusive
+ * `[start, end, total]` tuple.
  *
- * @param fileSize - Total size of the target file in bytes
- * @param rangeHeader - Raw HTTP Range header string (e.g. "bytes=200-1000" or "bytes=500-")
- * @returns A tuple containing `[startByte, endByte, totalFileSize]`
+ * Handles:
+ * - explicit ranges: `bytes=200-1000`
+ * - open-ended ranges: `bytes=1000-` → to EOF
+ * - suffix ranges: `bytes=-500` → last 500 bytes
  *
- * @example
- * getByteRange(5000, "bytes=0-1023")
- * // Returns [0, 1023, 5000]
+ * The returned range is always satisfiable for `fileSize > 0`: invalid,
+ * multi-range or unsatisfiable headers fall back to the whole file. Consumers
+ * that must answer `416` should validate the header before calling this helper.
  *
- * @example
- * getByteRange(5000, "bytes=1000-")
- * // Returns [1000, 4999, 5000]
+ * @example getByteRange(5000, "bytes=0-1023") // [0, 1023, 5000]
+ * @example getByteRange(5000, "bytes=1000-") // [1000, 4999, 5000]
+ * @example getByteRange(5000, "bytes=-500") // [4500, 4999, 5000]
  */
 export const getByteRange = (
   fileSize: number,
   rangeHeader: string,
 ): [startByte: number, endByte: number, totalSize: number] => {
-  if (!rangeHeader || fileSize <= 0) {
-    return [0, Math.max(0, fileSize - 1), fileSize];
+  const size = Number.isSafeInteger(fileSize) && fileSize > 0 ? fileSize : 0;
+  const wholeFile: [number, number, number] = [
+    0,
+    Math.max(0, size - 1),
+    size,
+  ];
+
+  if (!rangeHeader || size === 0) return wholeFile;
+
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+  if (!match) return wholeFile;
+
+  const [, rawStart = "", rawEnd = ""] = match;
+  if (!rawStart && !rawEnd) return wholeFile;
+
+  let start: number;
+  let end: number;
+
+  if (!rawStart) {
+    // Suffix range: the last N bytes.
+    const suffixLength = Number(rawEnd);
+    if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) {
+      return wholeFile;
+    }
+    start = Math.max(0, size - suffixLength);
+    end = size - 1;
+  } else {
+    start = Number(rawStart);
+    end = rawEnd ? Number(rawEnd) : size - 1;
+
+    if (
+      !Number.isSafeInteger(start) ||
+      !Number.isSafeInteger(end) ||
+      start < 0 ||
+      start > end ||
+      start >= size
+    ) {
+      return wholeFile;
+    }
+
+    end = Math.min(end, size - 1);
   }
 
-  const [startByte = 0, endByte = 0] = rangeHeader
-    .replace(/^bytes=/, "")
-    .split("-")
-    .map((val, index) => {
-      const parsed = parseInt(val, 10);
-      return Number.isNaN(parsed) ? (index === 0 ? 0 : fileSize - 1) : parsed;
-    });
-
-  return [startByte, endByte, fileSize];
+  return [start, end, size];
 };

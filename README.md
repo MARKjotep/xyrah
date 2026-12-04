@@ -26,8 +26,8 @@ framework also has a documentation home in this repository.
 | [`@xessa/cli`](docs/xessa/README.md) | `xessa build`, `check`, `watch`, `clean` and `format` | 0.1.7* | `bun add -d @xessa/cli`; run with `bunx xessa` |
 | [`yvee`](docs/yvee/README.md) | Client UI: reactive `State`, TSX renderer, `@route` pages, guards, SSR and static export | 0.1.7 | `bun add yvee` |
 | [`rossa`](docs/rossa/README.md) | Bun HTTP server: `@route` controllers, guards, SSE, WebSockets, auth, SQL and MCP | 0.1.7 | `bun add rossa` |
-| [`@xyrah/oven`](packages/oven/README.md) | Bundler over `Bun.build` (`Oven`, `Roll`, `Cmd`) | 0.0.5 | `bun add -d @xyrah/oven` |
-| `@xyrah/u` | Small shared helpers, mainly `log` | 0.0.1 | Optional; usually a local `link:` dependency |
+| [`@xyrah/oven`](packages/oven/README.md) | Bundler over `Bun.build` (`Oven`, `Roll`, `Cmd`) | 0.0.6 | `bun add -d @xyrah/oven` |
+| [`@xyrah/u`](packages/u/README.md) | Small shared helpers: async, crypto, dates, formatters, guards, HTTP, logging, math and transformers | 0.0.2 | Optional; usually a local `link:` dependency |
 
 Versions are from the linked package metadata (2026-12-02). *Xessa 0.1.7 is
 prepared in the local source checkout and is not published; 0.1.5 is the latest
@@ -36,7 +36,7 @@ published version of both packages. The Xessa repository root is private at
 language/API updates in the source checkout.
 
 Requirements: **Bun** (the stack runs TypeScript directly; the guide was
-verified on Bun 1.4.5). Oven requires Bun 1.3 or newer.
+verified on Bun 1.4.5). Oven requires Bun 1.4.0 or newer.
 
 ## How the pieces fit
 

@@ -1,6 +1,10 @@
 /**
- * Creates a deep clone of an object or array using native `structuredClone` when available,
- * with a fallback to JSON serialization.
+ * Creates a deep clone using native `structuredClone` when available.
+ *
+ * When `structuredClone` is unavailable or rejects (for example on functions),
+ * falls back to JSON serialization, which is lossy: class instances become plain
+ * objects and functions, symbols, `undefined`, `Map` and `Set` contents are lost.
+ * Circular structures throw instead of hanging.
  *
  * @example const copy = deepClone(original);
  */

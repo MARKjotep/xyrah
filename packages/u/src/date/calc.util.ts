@@ -25,13 +25,36 @@ export type DateAdjustments = {
   endOfMonth?: boolean;
 };
 
+/** Number of days in a given month (month is zero-based). */
+const daysInMonth = (year: number, month: number): number =>
+  new Date(year, month + 1, 0).getDate();
+
 /**
- * Returns a new Date object adjusted by relative values or aligned to month boundaries.
- * Operates immutably without mutating the source input.
+ * Adds a number of months while clamping the day of month.
+ *
+ * JavaScript's `Date#setMonth` overflows: `Jan 31 + 1 month` becomes `Mar 3`.
+ * Clamping yields `Feb 28/29`, which is the behaviour most callers expect from
+ * "one month later".
+ */
+const addMonthsClamped = (date: Date, months: number): void => {
+  if (!months) return;
+  const day = date.getDate();
+  date.setDate(1);
+  date.setMonth(date.getMonth() + months);
+  date.setDate(Math.min(day, daysInMonth(date.getFullYear(), date.getMonth())));
+};
+
+/**
+ * Returns a new Date object adjusted by relative values or aligned to month
+ * boundaries. The input is never mutated.
+ *
+ * Month, quarter and year shifts are applied together with day-of-month
+ * clamping (Jan 31 + 1 month → Feb 28/29), so shifting never silently overflows
+ * into the following month.
  *
  * @param date - Source date (Date instance, ISO string, or timestamp)
  * @param adjust - Object containing relative shifts or boundary flags
- * @returns A new adjusted Date instance
+ * @returns A new adjusted Date instance; invalid inputs yield an invalid Date
  *
  * @example
  * // Add 1 month and align to the end of that month
@@ -48,17 +71,9 @@ export const adjustDate = (
   const d = new Date(date);
   if (Number.isNaN(d.getTime())) return new Date(NaN);
 
-  if (adjust.year) {
-    d.setFullYear(d.getFullYear() + adjust.year);
-  }
-
-  if (adjust.quarter) {
-    d.setMonth(d.getMonth() + adjust.quarter * 3);
-  }
-
-  if (adjust.month) {
-    d.setMonth(d.getMonth() + adjust.month);
-  }
+  const totalMonths =
+    (adjust.year ?? 0) * 12 + (adjust.quarter ?? 0) * 3 + (adjust.month ?? 0);
+  addMonthsClamped(d, totalMonths);
 
   if (adjust.week) {
     d.setDate(d.getDate() + adjust.week * 7);
@@ -86,7 +101,7 @@ export const adjustDate = (
   }
 
   if (adjust.endOfMonth) {
-    // Setting day to 0 of the following month safely gets the last day of the target month
+    // Day 0 of the following month is the last day of the current month.
     d.setMonth(d.getMonth() + 1, 0);
     d.setHours(23, 59, 59, 999);
   }
@@ -95,21 +110,22 @@ export const adjustDate = (
 };
 
 /**
- * Immutable helper: adds specified number of days to a target date.
+ * Immutable helper: adds a number of days to a target date.
  */
 export const addDays = (date: Date | string | number, days: number): Date => {
   return adjustDate(date, { day: days });
 };
 
 /**
- * Immutable helper: subtracts specified number of days from a target date.
+ * Immutable helper: subtracts a number of days from a target date.
  */
 export const subDays = (date: Date | string | number, days: number): Date => {
   return adjustDate(date, { day: -days });
 };
 
 /**
- * Checks whether a target date or timestamp has passed compared to execution time.
+ * Checks whether a target date or timestamp has passed compared to
+ * `Date.now()`. Invalid dates are treated as expired.
  */
 export const isExpired = (date: Date | string | number): boolean => {
   const d = new Date(date);
@@ -119,6 +135,7 @@ export const isExpired = (date: Date | string | number): boolean => {
 
 /**
  * Checks whether a date falls inclusively between start and end boundaries.
+ * Invalid inputs return `false`.
  */
 export const isBetween = (
   target: Date | string | number,
@@ -134,24 +151,26 @@ export const isBetween = (
 };
 
 /**
- * Result structure returned by `diffDate`.
+ * Result structure returned by {@link diffDate}.
  */
 export type DateDiffResult = {
+  /** Whole days in the difference. */
   days: number;
+  /** Remaining whole hours after days. */
   hours: number;
+  /** Remaining whole minutes after hours. */
   minutes: number;
+  /** Remaining whole seconds after minutes. */
   seconds: number;
+  /** Remaining milliseconds after seconds. */
   milliseconds: number;
+  /** Absolute difference in milliseconds. */
   totalMilliseconds: number;
 };
 
 /**
- * Calculates the exact duration difference between two dates.
- * Returns absolute unit values along with the total millisecond difference.
- *
- * @param start - Starting date or timestamp
- * @param end - Ending date or timestamp
- * @returns Object breaking down the duration into days, hours, minutes, seconds, and total MS
+ * Calculates the absolute duration difference between two dates, broken into
+ * whole units.
  *
  * @example
  * diffDate("2026-08-01", "2026-08-22")
@@ -197,10 +216,7 @@ export const diffDate = (
 
 /**
  * Generates a random Date instance falling inclusively between two dates.
- *
- * @param start - Lower boundary date
- * @param end - Upper boundary date
- * @returns A new random Date object between start and end
+ * Invalid bounds yield an invalid Date.
  *
  * @example
  * randomDate("2026-01-01", "2026-12-31") // Date instance in 2026
@@ -217,15 +233,13 @@ export const randomDate = (
   const min = Math.min(s, e);
   const max = Math.max(s, e);
 
-  const randomTime = min + Math.random() * (max - min);
-  return new Date(randomTime);
+  return new Date(min + Math.random() * (max - min));
 };
-
-// ---  ---------------------------------------------------------------
 
 /**
  * Calculates the raw difference between two dates in milliseconds.
- * Returns a positive number by default (absolute diff), or signed if absolute is false.
+ * Returns an absolute value by default, or a signed one when `absolute` is
+ * `false` (positive when `end` is after `start`). Invalid dates return `0`.
  *
  * @example dateDiffMs("2026-08-01", "2026-08-22") // 1814400000
  */
@@ -244,6 +258,8 @@ export const dateDiffMs = (
 
 /**
  * Calculates the difference between two dates in total days.
+ * Truncates towards zero unless `float` is `true`.
+ *
  * @example dateDiffDays("2026-08-01", "2026-08-22") // 21
  */
 export const dateDiffDays = (
@@ -251,13 +267,13 @@ export const dateDiffDays = (
   end: Date | string | number,
   float = false,
 ): number => {
-  const ms = dateDiffMs(start, end);
-  const days = ms / (1000 * 60 * 60 * 24);
+  const days = dateDiffMs(start, end) / (1000 * 60 * 60 * 24);
   return float ? days : Math.floor(days);
 };
 
 /**
  * Calculates the difference between two dates in total hours.
+ *
  * @example dateDiffHours("2026-08-22T00:00:00", "2026-08-22T12:30:00") // 12
  */
 export const dateDiffHours = (
@@ -265,13 +281,13 @@ export const dateDiffHours = (
   end: Date | string | number,
   float = false,
 ): number => {
-  const ms = dateDiffMs(start, end);
-  const hours = ms / (1000 * 60 * 60);
+  const hours = dateDiffMs(start, end) / (1000 * 60 * 60);
   return float ? hours : Math.floor(hours);
 };
 
 /**
  * Calculates the difference between two dates in total minutes.
+ *
  * @example dateDiffMinutes("2026-08-22T10:00:00", "2026-08-22T10:45:00") // 45
  */
 export const dateDiffMinutes = (
@@ -279,8 +295,7 @@ export const dateDiffMinutes = (
   end: Date | string | number,
   float = false,
 ): number => {
-  const ms = dateDiffMs(start, end);
-  const minutes = ms / (1000 * 60);
+  const minutes = dateDiffMs(start, end) / (1000 * 60);
   return float ? minutes : Math.floor(minutes);
 };
 
@@ -292,7 +307,6 @@ export const dateDiffSeconds = (
   end: Date | string | number,
   float = false,
 ): number => {
-  const ms = dateDiffMs(start, end);
-  const seconds = ms / 1000;
+  const seconds = dateDiffMs(start, end) / 1000;
   return float ? seconds : Math.floor(seconds);
 };

@@ -1,13 +1,18 @@
 /**
- * Safely retrieves a deeply nested property value from an object using a dot-notation path.
+ * Safely retrieves a deeply nested own property using a dot-notation path or a
+ * path array. Inherited properties and prototype-mutating keys are ignored.
  *
  * @example getByPath({ user: { name: "Mark" } }, "user.name") // "Mark"
+ * @example getByPath({ a: 1 }, "a.b") // undefined (never throws on primitives)
  */
-export declare const getByPath: <T = any>(obj: Record<string, any> | null | undefined, path: string, defaultValue?: T) => T | undefined;
+export declare const getByPath: <T = unknown>(obj: Record<string, any> | null | undefined, path: string | (string | number)[], defaultValue?: T) => T | undefined;
 /**
- * Sets a deeply nested property value on an object using a dot-notation path.
- * Creates missing nested objects automatically.
+ * Sets a deeply nested property using a dot-notation path or a path array,
+ * creating missing intermediate objects.
+ *
+ * Throws a `TypeError` when the path contains `__proto__`, `prototype` or
+ * `constructor`, which prevents prototype pollution from untrusted input.
  *
  * @example setByPath(obj, "user.settings.theme", "dark")
  */
-export declare const setByPath: (obj: Record<string, any>, path: string, value: any) => void;
+export declare const setByPath: (obj: Record<string, any>, path: string | (string | number)[], value: unknown) => void;

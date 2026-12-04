@@ -1,81 +1,72 @@
 import { type DateAdjustments } from "./calc.util";
 /**
  * Enhanced Date class extending the native JavaScript Date object.
- * Provides fluent chainable methods for date manipulations, boundary alignments, and formatting.
+ * Provides fluent chainable methods for date manipulations, boundary
+ * alignments, and formatting.
+ *
+ * @example
+ * const nextWeek = Dated.n.adjust({ week: 1 });
+ * nextWeek.format("YYYY-MM-DD");
  */
 export declare class Dated extends Date {
     constructor(value?: Date | string | number);
     /**
-     * Static factory method returning a `Dated` instance initialized to the current time.
-     * Enables direct method chaining like `Dated.now().format()`.
+     * Static factory returning a `Dated` instance for the current time.
      *
-     * @returns A new `Dated` instance for current time
+     * Named `n` to avoid overriding the inherited numeric `Date.now()`. Use
+     * `Dated.from(Date.now())` when an explicit timestamp is clearer.
      *
-     * @example
-     * Dated.now().format("YYYY-MM-DD HH:mm:ss");
-     * Dated.now().adjust({ day: 7 });
+     * @example Dated.n.format("YYYY-MM-DD HH:mm:ss");
      */
     static get n(): Dated;
     /**
-     * Static helper returning the raw numeric timestamp in milliseconds (standard Date.now behavior).
+     * Raw numeric timestamp in milliseconds (same as `Date.now()`).
      *
-     * @returns Epoch timestamp in milliseconds
-     *
-     * @example
-     * const start = Dated.timestamp();
+     * @example const start = Dated.timestamp;
      */
     static get timestamp(): number;
     /**
-     * Static helper constructor for cleaner instantiations.
+     * Static factory for cleaner instantiations.
      *
-     * @example
-     * Dated.from("2026-08-22").adjust({ day: 7 }).format("YYYY-MM-DD");
+     * @example Dated.from("2026-08-22").adjust({ day: 7 }).format("YYYY-MM-DD");
      */
     static from(value?: Date | string | number): Dated;
     /**
-     * Returns a new Date object adjusted by relative values or aligned to month boundaries.
-     * Operates immutably without mutating the source input.
-     *
-     * @param date - Source date (Date instance, ISO string, or timestamp)
-     * @param adjust - Object containing relative shifts or boundary flags
-     * @returns A new adjusted Date instance
+     * Returns a new `Dated` adjusted by relative values or aligned to month
+     * boundaries. The source instance is not mutated.
      *
      * @example
-     * // Add 1 month and align to the end of that month
-     * adjustDate(new Date(), { month: 1, endOfMonth: true });
+     * Dated.n.adjust({ month: 1, endOfMonth: true });
      *
      * @example
-     * // Subtract 2 weeks and 3 hours
-     * adjustDate(new Date(), { week: -2, hour: -3 });
+     * Dated.n.adjust({ week: -2, hour: -3 });
      */
     adjust(adjustments: DateAdjustments): Dated;
     /**
+     * Formats the date using token patterns.
      *
-     * * Format a date using tokens.
+     * ### Available tokens
+     * - `YYYY, YY` — Year
+     * - `MMMM, MMM, MM, M` — Month
+     * - `dddd, ddd` — Weekday
+     * - `DD, D` — Day of month
+     * - `HH, H, hh, h` — Hour
+     * - `mm, m` — Minute
+     * - `ss, s` — Second
+     * - `SSS` — Millisecond
+     * - `A, a` — AM/PM
+     * - `Q` — Quarter
+     * - `DoY` — Day of year
      *
-     * ### Available tokens:
-     * - `YYYY, YY` —— Year
-     * - `MMMM, MMM, MM, M` —— Month
-     * - `dddd, ddd` —— Weekday
-     * - `DD, D` —— Day of Month
-     * - `HH, H, hh, h` —— Hour
-     * - `mm, m` —— Minute
-     * - `ss, s` —— Second
-     * - `SSS` —— Millisecond
-     * - `A, a` —— AM/PM
-     * - `Q` —— Quarter
-     * - `DoY` —— Day of Year
-     * @param pattern - Format string with tokens (default: `"YYYY-MM-DD HH:mm:ss"`)
-     * @param locale - Optional locale or array of locales (default: system locale)
+     * Note that tokens are matched greedily inside the literal pattern; wrap
+     * literal text in words that do not collide with single-letter tokens.
+     *
+     * @param pattern - Format string with tokens (default: `"YYYY-MM-DD"`)
+     * @param locale - Optional locale or list of locales (default: system locale)
      */
-    format(pattern?: string): string;
-    /**
-     * Helper method to convert back to a standard native JavaScript Date instance.
-     */
+    format(pattern?: string, locale?: string | string[]): string;
+    /** Converts this value to a plain native `Date` instance. */
     get toNative(): Date;
-    /**
-     * Returns the stored time value in milliseconds since midnight, January 1, 1970 UTC.
-     */
+    /** Milliseconds since the Unix epoch (alias of `getTime()`). */
     get time(): number;
-    random(): void;
 }

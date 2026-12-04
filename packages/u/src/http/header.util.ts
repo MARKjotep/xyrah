@@ -1,5 +1,8 @@
 /**
- * Normalizes Fetch API Headers, Node/Express incoming headers objects, or raw string headers into a plain Record object.
+ * Normalizes Fetch `Headers`, Node incoming header objects, or plain records
+ * into a lowercase `Record<string, string>`.
+ *
+ * Array values (such as Node's `set-cookie`) are joined with `", "`.
  *
  * @example parseHeaders(response.headers)
  */
@@ -17,32 +20,38 @@ export const parseHeaders = (
   }
 
   if (typeof headers === "object") {
-    Object.entries(headers).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) {
-        result[key.toLowerCase()] = Array.isArray(value)
-          ? value.join(", ")
-          : String(value);
-      }
-    });
+    for (const [key, value] of Object.entries(headers)) {
+      if (value === undefined || value === null) continue;
+      result[key.toLowerCase()] = Array.isArray(value)
+        ? value.join(", ")
+        : String(value);
+    }
   }
 
   return result;
 };
 
 /**
- * Checks if a content-type header string or Headers instance represents JSON data.
+ * Checks whether a `Content-Type` value represents JSON.
+ *
+ * Accepts the standard `application/json`, vendor `+json` types
+ * (`application/ld+json`) and `text/json`, with or without parameters.
  *
  * @example isJsonContentType("application/json; charset=utf-8") // true
+ * @example isJsonContentType("application/ld+json") // true
+ * @example isJsonContentType("text/plain") // false
  */
 export const isJsonContentType = (
   contentType: string | Headers | null | undefined,
 ): boolean => {
   if (!contentType) return false;
 
-  const headerVal =
+  const headerValue =
     typeof Headers !== "undefined" && contentType instanceof Headers
       ? (contentType.get("content-type") ?? "")
       : String(contentType);
 
-  return headerVal.toLowerCase().includes("application/json");
+  return /(?:application\/(?:[a-z0-9.!#$%&'*+\-.^_`|~]+\+)?json|text\/json)\b/i.test(
+    headerValue,
+  );
 };

@@ -1,20 +1,36 @@
 import { Oven, Roll } from "./src";
 
-const OV = new Oven({
+const oven = new Oven({
   files: ["index.ts"],
   split: false,
   external: ["rollup", "rollup-plugin-dts", "node:fs"],
 });
 
-const RP = new Roll({
-  input: "./index.d.ts",
-}).paths();
+const roll = new Roll({ input: "./index.d.ts" }).paths();
 
-await OV.clear();
+try {
+  await oven.clear();
+} catch (error) {
+  console.error("Output cleanup failed:", error);
+  throw error;
+}
 
-OV.onsuccess = async () => {
-  await RP.tsc();
-  await RP.output({ file: "./index.d.ts", format: "esm" });
-};
+const result = await oven.buildResult();
+if (!result.success) {
+  const diagnostics = result.logs.map((entry) => entry.message).join("\n");
+  throw new Error(`Oven JavaScript build failed${diagnostics ? `:\n${diagnostics}` : "."}`);
+}
 
-await OV.build();
+try {
+  await roll.tscResult();
+} catch (error) {
+  console.error("Declaration emission failed:", error);
+  throw error;
+}
+
+try {
+  await roll.outputResult({ file: "./index.d.ts", format: "es" });
+} catch (error) {
+  console.error("Declaration bundle output failed:", error);
+  throw error;
+}

@@ -24,12 +24,16 @@ export type DateAdjustments = {
     endOfMonth?: boolean;
 };
 /**
- * Returns a new Date object adjusted by relative values or aligned to month boundaries.
- * Operates immutably without mutating the source input.
+ * Returns a new Date object adjusted by relative values or aligned to month
+ * boundaries. The input is never mutated.
+ *
+ * Month, quarter and year shifts are applied together with day-of-month
+ * clamping (Jan 31 + 1 month → Feb 28/29), so shifting never silently overflows
+ * into the following month.
  *
  * @param date - Source date (Date instance, ISO string, or timestamp)
  * @param adjust - Object containing relative shifts or boundary flags
- * @returns A new adjusted Date instance
+ * @returns A new adjusted Date instance; invalid inputs yield an invalid Date
  *
  * @example
  * // Add 1 month and align to the end of that month
@@ -41,39 +45,43 @@ export type DateAdjustments = {
  */
 export declare const adjustDate: (date: Date | string | number, adjust: DateAdjustments) => Date;
 /**
- * Immutable helper: adds specified number of days to a target date.
+ * Immutable helper: adds a number of days to a target date.
  */
 export declare const addDays: (date: Date | string | number, days: number) => Date;
 /**
- * Immutable helper: subtracts specified number of days from a target date.
+ * Immutable helper: subtracts a number of days from a target date.
  */
 export declare const subDays: (date: Date | string | number, days: number) => Date;
 /**
- * Checks whether a target date or timestamp has passed compared to execution time.
+ * Checks whether a target date or timestamp has passed compared to
+ * `Date.now()`. Invalid dates are treated as expired.
  */
 export declare const isExpired: (date: Date | string | number) => boolean;
 /**
  * Checks whether a date falls inclusively between start and end boundaries.
+ * Invalid inputs return `false`.
  */
 export declare const isBetween: (target: Date | string | number, start: Date | string | number, end: Date | string | number) => boolean;
 /**
- * Result structure returned by `diffDate`.
+ * Result structure returned by {@link diffDate}.
  */
 export type DateDiffResult = {
+    /** Whole days in the difference. */
     days: number;
+    /** Remaining whole hours after days. */
     hours: number;
+    /** Remaining whole minutes after hours. */
     minutes: number;
+    /** Remaining whole seconds after minutes. */
     seconds: number;
+    /** Remaining milliseconds after seconds. */
     milliseconds: number;
+    /** Absolute difference in milliseconds. */
     totalMilliseconds: number;
 };
 /**
- * Calculates the exact duration difference between two dates.
- * Returns absolute unit values along with the total millisecond difference.
- *
- * @param start - Starting date or timestamp
- * @param end - Ending date or timestamp
- * @returns Object breaking down the duration into days, hours, minutes, seconds, and total MS
+ * Calculates the absolute duration difference between two dates, broken into
+ * whole units.
  *
  * @example
  * diffDate("2026-08-01", "2026-08-22")
@@ -82,10 +90,7 @@ export type DateDiffResult = {
 export declare const diffDate: (start: Date | string | number, end: Date | string | number) => DateDiffResult;
 /**
  * Generates a random Date instance falling inclusively between two dates.
- *
- * @param start - Lower boundary date
- * @param end - Upper boundary date
- * @returns A new random Date object between start and end
+ * Invalid bounds yield an invalid Date.
  *
  * @example
  * randomDate("2026-01-01", "2026-12-31") // Date instance in 2026
@@ -93,23 +98,28 @@ export declare const diffDate: (start: Date | string | number, end: Date | strin
 export declare const randomDate: (start: Date | string | number, end: Date | string | number) => Date;
 /**
  * Calculates the raw difference between two dates in milliseconds.
- * Returns a positive number by default (absolute diff), or signed if absolute is false.
+ * Returns an absolute value by default, or a signed one when `absolute` is
+ * `false` (positive when `end` is after `start`). Invalid dates return `0`.
  *
  * @example dateDiffMs("2026-08-01", "2026-08-22") // 1814400000
  */
 export declare const dateDiffMs: (start: Date | string | number, end: Date | string | number, absolute?: boolean) => number;
 /**
  * Calculates the difference between two dates in total days.
+ * Truncates towards zero unless `float` is `true`.
+ *
  * @example dateDiffDays("2026-08-01", "2026-08-22") // 21
  */
 export declare const dateDiffDays: (start: Date | string | number, end: Date | string | number, float?: boolean) => number;
 /**
  * Calculates the difference between two dates in total hours.
+ *
  * @example dateDiffHours("2026-08-22T00:00:00", "2026-08-22T12:30:00") // 12
  */
 export declare const dateDiffHours: (start: Date | string | number, end: Date | string | number, float?: boolean) => number;
 /**
  * Calculates the difference between two dates in total minutes.
+ *
  * @example dateDiffMinutes("2026-08-22T10:00:00", "2026-08-22T10:45:00") // 45
  */
 export declare const dateDiffMinutes: (start: Date | string | number, end: Date | string | number, float?: boolean) => number;
